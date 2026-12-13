@@ -11,7 +11,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
       - run: npm ci
-      - run: npx expo prebuild -p ios --clean
+      - run: npx expo prebuild -p ios --clean --no-install
+      - name: pod install
+        run: cd ios && (pod install || pod install --repo-update)
       - name: Сборка без подписи
         run: |
           cd ios
