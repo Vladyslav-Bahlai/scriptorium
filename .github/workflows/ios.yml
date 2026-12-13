@@ -5,7 +5,7 @@ defaults:
     working-directory: app
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,7 +17,9 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild -p ios --clean --no-install
       - name: pod install
-        run: cd ios && (pod install || pod install --repo-update)
+        run: |
+          cd ios
+          pod install || { echo "CDN не отдал спеки — берём из git-репозитория CocoaPods"; sed -i '' "1s|^|source 'https://github.com/CocoaPods/Specs.git'\\n|" Podfile; head -2 Podfile; pod install; }
       - name: Сборка без подписи
         run: |
           cd ios
