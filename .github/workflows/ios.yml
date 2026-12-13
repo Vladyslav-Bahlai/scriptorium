@@ -5,11 +5,15 @@ defaults:
     working-directory: app
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - name: Самый свежий Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version
       - run: npm ci
       - run: npx expo prebuild -p ios --clean --no-install
       - name: pod install
@@ -18,7 +22,7 @@ jobs:
         run: |
           cd ios
           xcodebuild -workspace Scriptorium.xcworkspace -scheme Scriptorium -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > xcb.log 2>&1 || { grep -E "error:|failed" -A3 xcb.log | tail -60; exit 1; }
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > xcb.log 2>&1 || { grep -E "error:|failed|Error" -B2 -A6 xcb.log | tail -120; exit 1; }
           tail -5 xcb.log
       - name: Ad-hoc подпись с entitlements (чтобы AltStore увидел App Group)
         run: |
