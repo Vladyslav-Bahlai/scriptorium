@@ -1,0 +1,36 @@
+name: ios
+on: workflow_dispatch
+defaults:
+  run:
+    working-directory: app
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      - run: npx expo prebuild -p ios --clean
+      - name: Сборка без подписи
+        run: |
+          cd ios
+          xcodebuild -workspace Scriptorium.xcworkspace -scheme Scriptorium -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
+      - name: Ad-hoc подпись с entitlements (чтобы AltStore увидел App Group)
+        run: |
+          APP=ios/build/Build/Products/Release-iphoneos/Scriptorium.app
+          find "$APP" -name "*.framework" -o -name "*.dylib" | while read f; do codesign -f -s - "$f"; done
+          for ext in "$APP"/PlugIns/*.appex; do
+            codesign -f -s - --entitlements ios/.targets/ScriptoriumWidget/generated.entitlements "$ext"
+          done
+          codesign -f -s - --entitlements ios/Scriptorium/Scriptorium.entitlements "$APP"
+          codesign -d --entitlements - "$APP"
+          codesign -d --entitlements - "$APP"/PlugIns/*.appex
+      - name: Упаковка .ipa
+        run: |
+          V=$(node -p "require('./app.config.js').expo.version")
+          mkdir Payload && cp -R ios/build/Build/Products/Release-iphoneos/Scriptorium.app Payload/
+          zip -qry "Scriptorium-$V-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with: { retention-days: 3, name: scriptorium-ipa, path: "app/Scriptorium-*.ipa" }

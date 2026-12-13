@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+web-build/
+ios/
+android/
+*.keystore
+*.jks
+.env*
+mcp-spike/.dev.vars
+mcp-spike/.wrangler/

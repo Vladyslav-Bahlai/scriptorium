@@ -1,0 +1,6 @@
+{
+  "_note": "Заполняется после создания OAuth-клиентов в Google Cloud Console (один проект для всех клиентов).",
+  "webClientId": "REPLACE_ME.apps.googleusercontent.com",
+  "iosClientId": "REPLACE_ME.apps.googleusercontent.com",
+  "iosUrlScheme": "com.googleusercontent.apps.REPLACE_ME"
+}
