@@ -5,7 +5,7 @@ defaults:
     working-directory: app
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,8 +15,9 @@ jobs:
       - name: Сборка без подписи
         run: |
           cd ios
-          xcodebuild -workspace Scriptorium.xcworkspace -scheme Scriptorium -configuration Release -sdk iphoneos \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
+          xcodebuild -workspace Scriptorium.xcworkspace -scheme Scriptorium -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > xcb.log 2>&1 || { grep -E "error:|failed" -A3 xcb.log | tail -60; exit 1; }
+          tail -5 xcb.log
       - name: Ad-hoc подпись с entitlements (чтобы AltStore увидел App Group)
         run: |
           APP=ios/build/Build/Products/Release-iphoneos/Scriptorium.app
