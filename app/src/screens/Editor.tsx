@@ -30,7 +30,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
   const ins = useSafeAreaInsets();
   const kb = useKeyboardHeight();
   // Содержимое заканчивается над клавиатурой: так поле ввода с курсором само прокручивается в видимую часть.
-  const toolsBottom = kb > 0 ? 8 : ins.bottom + 18;
+  const toolsBottom = kb > 0 ? kb + 8 : ins.bottom + 18; // absolute отсчитывается от низа экрана, а не от padding
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<EBlock[]>(() => withKeys(parseBlocks(note.body)));
   const [sheet, setSheet] = useState<null | 'style' | 'more' | 'category'>(null);
@@ -134,7 +134,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={{ paddingBottom: toolsBottom + 110 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingBottom: 130 }} keyboardShouldPersistTaps="handled">
           <TextInput
             value={title}
             onChangeText={(t) => commit(t, blocks)}
