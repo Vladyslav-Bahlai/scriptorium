@@ -1,122 +1,176 @@
-import React, { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Alert, AppState, BackHandler, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
-import { requestWidgetUpdate } from 'react-native-android-widget';
-import google from '../config/google.json';
-import { name as APP_NAME } from './appName.json';
-import { writeForWidget, appGroupDiagnostics } from '../modules/shared-store';
-import { saveWidgetData } from './widgetText';
-import { SpikeAndroidWidget } from './widget/SpikeAndroidWidget';
-import { findOrCreateFolder, writeSpikeFile, FOLDER_NAME } from './drive';
-import { C } from './theme';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
+import { CormorantGaramond_500Medium, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold, CormorantGaramond_600SemiBold_Italic, CormorantGaramond_700Bold } from '@expo-google-fonts/cormorant-garamond';
+import { Lora_400Regular, Lora_400Regular_Italic } from '@expo-google-fonts/lora';
+import { NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans';
+import { Caveat_500Medium } from '@expo-google-fonts/caveat';
+import { Store } from './data/store';
+import { openSql } from './data/sqlite';
+import { seedDemo } from './data/demo';
+import type { Category } from './data/repo';
+import { C, CATEGORY_COLORS, F } from './theme';
+import Home, { type Filter } from './screens/Home';
+import Editor from './screens/Editor';
+import Drawer from './screens/Drawer';
+import { SearchPage, SettingsPage, TrashPage } from './screens/Pages';
+import SpikeScreen from './screens/SpikeScreen';
+import { BottomSheet, PickList } from './ui/Sheet';
+import { Btn } from './ui/kit';
 
-const googleReady = !google.webClientId.startsWith('REPLACE_ME');
-if (googleReady) {
-  GoogleSignin.configure({
-    webClientId: google.webClientId,
-    iosClientId: google.iosClientId,
-    scopes: ['https://www.googleapis.com/auth/drive.file'],
-  });
-}
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const now = () => new Date().toLocaleString('ru-RU');
+const store = new Store(openSql(), 'phone');
+seedDemo(store);
+
+type Screen = { name: 'home' } | { name: 'editor'; id: string } | { name: 'search' } | { name: 'trash' } | { name: 'settings' } | { name: 'spike' };
 
 export default function App() {
-  const [text, setText] = useState('К Новому году: мандарины, подарок маме');
-  const [log, setLog] = useState<string[]>([]);
-  const add = (s: string) => setLog((l) => [`${new Date().toLocaleTimeString('ru-RU')}  ${s}`, ...l].slice(0, 40));
+  const [fontsLoaded] = useFonts({
+    CormorantGaramond_500Medium, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold,
+    CormorantGaramond_600SemiBold_Italic, CormorantGaramond_700Bold, Lora_400Regular, Lora_400Regular_Italic,
+    NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold, Caveat_500Medium,
+  });
+  useSyncExternalStore(store.subscribe, store.getVersion);
+  const [stack, setStack] = useState<Screen[]>([{ name: 'home' }]);
+  const [filter, setFilter] = useState<Filter>({ kind: 'all' });
+  const [drawer, setDrawer] = useState(false);
+  const [newCat, setNewCat] = useState(false);
+  const [catMenu, setCatMenu] = useState<Category | null>(null);
+  const screen = stack[stack.length - 1];
 
-  async function toWidget() {
-    try {
-      const data = { text, at: now() };
-      saveWidgetData(data);
-      if (Platform.OS === 'android') {
-        await requestWidgetUpdate({
-          widgetName: 'Spike',
-          renderWidget: () => <SpikeAndroidWidget data={data} />,
-          widgetNotFound: () => add('Виджет ещё не добавлен на экран'),
-        });
-        add('Android: виджет обновлён');
-      } else if (Platform.OS === 'ios') {
-        const rep = writeForWidget('spike.text', text);
-        add('iOS: ' + (rep.map((r) => `${r.container ? '✓' : '✗'} ${r.group}`).join(', ') || 'нет групп'));
-      }
-    } catch (e) {
-      add('Ошибка виджета: ' + String(e));
+  useEffect(() => {
+    if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
+  }, [fontsLoaded]);
+
+  // Надёжность: при уходе в фон всё несохранённое пишется немедленно.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => st !== 'active' && store.flushAll());
+    return () => sub.remove();
+  }, []);
+
+  const push = (s: Screen) => setStack((x) => [...x, s]);
+  const pop = () => {
+    const cur = stack[stack.length - 1];
+    if (cur.name === 'editor') {
+      store.flush(cur.id);
+      store.dropIfEmpty(cur.id);
     }
-  }
+    setStack((x) => (x.length > 1 ? x.slice(0, -1) : x));
+  };
 
-  async function toDrive() {
-    if (!googleReady) return add('Google ещё не настроен: заполните config/google.json');
-    try {
-      await GoogleSignin.hasPlayServices();
-      const r = await GoogleSignin.signIn();
-      if (!isSuccessResponse(r)) return add('Вход отменён');
-      add('Вошли: ' + r.data.user.email);
-      const { accessToken } = await GoogleSignin.getTokens();
-      const folder = await findOrCreateFolder(accessToken);
-      add(`Папка «${FOLDER_NAME}»: ${folder}`);
-      const id = await writeSpikeFile(accessToken, folder, `# Проверка\n\n${text}\n\nЗаписано с ${Platform.OS}, ${now()}\n`);
-      add('Файл spike.md записан: ' + id);
-    } catch (e) {
-      add('Ошибка Google: ' + String(e));
-    }
-  }
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stack.length > 1) { pop(); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  });
 
-  const diag = appGroupDiagnostics();
+  const notes = store.all();
+  const counts = useMemo(() => {
+    const live = notes.filter((n) => !n.trashed);
+    const byCat = new Map<string, number>();
+    for (const n of live) if (n.category) byCat.set(n.category, (byCat.get(n.category) ?? 0) + 1);
+    return { all: live.length, pinned: live.filter((n) => n.pinned).length, trash: notes.length - live.length, byCat };
+  }, [notes]);
+
+  if (!fontsLoaded) return null;
+
+  const newNote = (checklist: boolean) => {
+    const n = store.create({
+      body: checklist ? '- [ ] ' : '',
+      category: filter.kind === 'category' ? filter.id : null,
+      pinned: filter.kind === 'pinned',
+    });
+    push({ name: 'editor', id: n.id });
+  };
+
+  const trashWithUndo = (id: string) => {
+    store.trash(id);
+    Alert.alert('Заметка в корзине', 'Её можно вернуть из корзины в течение 30 дней.', [
+      { text: 'Отменить', onPress: () => store.restore(id) },
+      { text: 'Хорошо' },
+    ]);
+  };
+
+  let body: React.ReactNode = null;
+  if (screen.name === 'home') {
+    body = (
+      <Home notes={notes} categories={store.categories()} filter={filter} setFilter={setFilter}
+        onOpen={(id) => push({ name: 'editor', id })} onNew={newNote} onMenu={() => setDrawer(true)}
+        onSearch={() => push({ name: 'search' })}
+        onTogglePin={(id) => store.update(id, { pinned: !store.get(id)!.pinned }, { touch: false, immediate: true })}
+        onTrash={trashWithUndo} />
+    );
+  } else if (screen.name === 'editor') {
+    const n = store.get(screen.id);
+    body = n ? (
+      <Editor key={n.id} note={n} categories={store.categories()}
+        onChange={(patch, opts) => store.update(n.id, patch, opts)}
+        onClose={pop}
+        onTrash={() => { pop(); trashWithUndo(n.id); }} />
+    ) : null;
+  } else if (screen.name === 'search') {
+    body = <SearchPage notes={notes} onBack={pop} onOpen={(id) => push({ name: 'editor', id })} />;
+  } else if (screen.name === 'trash') {
+    body = <TrashPage notes={notes} onBack={pop} onRestore={(id) => store.restore(id)} onDelete={(id) => store.deleteForever(id)} onEmpty={() => store.emptyTrash()} />;
+  } else if (screen.name === 'settings') {
+    body = <SettingsPage onBack={pop} onSpike={() => push({ name: 'spike' })} stats={{ notes: counts.all, trash: counts.trash }} />;
+  } else if (screen.name === 'spike') {
+    body = <SpikeScreen onBack={pop} />;
+  }
 
   return (
-    <View style={s.root}>
-      <StatusBar style="light" />
-      <View style={s.bar}>
-        <Text style={s.brand}>{APP_NAME}</Text>
-        <Text style={s.sub}>этап 0 · проверка</Text>
+    <SafeAreaProvider>
+      <StatusBar style={screen.name === 'editor' ? 'dark' : 'light'} />
+      <View style={{ flex: 1, backgroundColor: C.ivory }}>{body}</View>
+      <Drawer visible={drawer} onClose={() => setDrawer(false)} filter={filter} categories={store.categories()} counts={counts}
+        onFilter={(f) => { setFilter(f); setStack([{ name: 'home' }]); }}
+        onSearch={() => push({ name: 'search' })} onTrash={() => push({ name: 'trash' })} onSettings={() => push({ name: 'settings' })}
+        onNewCategory={() => setNewCat(true)} onCategoryLong={(c) => setCatMenu(c)} />
+      <NewCategoryDialog visible={newCat} onClose={() => setNewCat(false)}
+        onCreate={(name) => { store.addCategory(name, CATEGORY_COLORS[store.categories().length % CATEGORY_COLORS.length]); setNewCat(false); }} />
+      <BottomSheet visible={!!catMenu} title={catMenu?.name ?? ''} onClose={() => setCatMenu(null)}>
+        <PickList items={[{ key: 'delete', label: 'Удалить категорию (заметки останутся)', danger: true }]}
+          onPick={() => {
+            if (catMenu) {
+              store.removeCategory(catMenu.id);
+              if (filter.kind === 'category' && filter.id === catMenu.id) setFilter({ kind: 'all' });
+            }
+            setCatMenu(null);
+          }} />
+      </BottomSheet>
+    </SafeAreaProvider>
+  );
+}
+
+function NewCategoryDialog({ visible, onClose, onCreate }: { visible: boolean; onClose: () => void; onCreate: (name: string) => void }) {
+  const [name, setName] = useState('');
+  useEffect(() => { if (visible) setName(''); }, [visible]);
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={d.dim} onPress={onClose} />
+      <View style={d.box}>
+        <Text style={d.title}>Новая категория</Text>
+        <TextInput autoFocus value={name} onChangeText={setName} placeholder="Название" placeholderTextColor="#A8977A" style={d.input}
+          onSubmitEditing={() => name.trim() && onCreate(name)} />
+        <View style={d.row}>
+          <Btn label="Отмена" onPress={onClose} />
+          <Btn label="Создать" main onPress={() => name.trim() && onCreate(name)} />
+        </View>
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={s.win}>
-          <Text style={s.h}>Виджет</Text>
-          <TextInput style={s.input} value={text} onChangeText={setText} multiline />
-          <Btn label="Отправить в виджет" onPress={toWidget} main />
-          {Platform.OS === 'ios' && (
-            <Text style={s.small}>
-              App Group: {diag.map((d) => `${d.container ? '✓' : '✗'} ${d.group}`).join('\n') || 'не найдено'}
-            </Text>
-          )}
-        </View>
-        <View style={s.win}>
-          <Text style={s.h}>Google Drive</Text>
-          <Text style={s.small}>Войти и записать spike.md в папку «{FOLDER_NAME}»</Text>
-          <Btn label="Войти и записать" onPress={toDrive} main />
-        </View>
-        <View style={s.win}>
-          <Text style={s.h}>Журнал</Text>
-          {log.length === 0 ? <Text style={s.small}>пока пусто</Text> : log.map((l, i) => <Text key={i} style={s.log}>{l}</Text>)}
-        </View>
-      </ScrollView>
-    </View>
+    </Modal>
   );
 }
 
-function Btn({ label, onPress, main }: { label: string; onPress: () => void; main?: boolean }) {
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.btn, main && s.btnMain, pressed && { opacity: 0.8 }]}>
-      <Text style={[s.btnText, main && { color: C.goldText }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: C.ivory },
-  bar: { backgroundColor: C.brown, paddingTop: 54, paddingBottom: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.gold },
-  brand: { fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }), fontStyle: 'italic', fontSize: 30, color: C.gold2 },
-  sub: { color: '#cbb994', fontSize: 13, marginTop: 2 },
-  win: { margin: 14, marginBottom: 0, padding: 14, backgroundColor: C.paper, borderWidth: 1, borderColor: C.gold2, borderRadius: 5 },
-  h: { fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }), fontSize: 22, fontWeight: '700', color: C.ink, marginBottom: 8 },
-  input: { borderWidth: 1, borderColor: C.ivory3, backgroundColor: '#fff2cc', borderRadius: 5, padding: 10, fontSize: 16, color: C.ink, minHeight: 70 },
-  btn: { marginTop: 10, height: 42, borderRadius: 6, borderWidth: 1, borderColor: C.ivory3, alignItems: 'center', justifyContent: 'center', backgroundColor: C.paper },
-  btnMain: { backgroundColor: C.brown, borderColor: C.gold },
-  btnText: { fontSize: 15, fontWeight: '600', color: C.ink },
-  small: { fontSize: 12.5, color: C.inkSoft, marginTop: 6 },
-  log: { fontSize: 12, color: C.ink, fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), marginTop: 3 },
+const d = StyleSheet.create({
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(30,20,12,0.45)' },
+  box: { position: 'absolute', left: 28, right: 28, top: '30%', backgroundColor: C.paper, borderRadius: 6, borderWidth: 1, borderColor: C.gold2, padding: 18 },
+  title: { fontFamily: F.title, fontSize: 24, color: C.cardTitle, marginBottom: 10 },
+  input: { borderWidth: 1, borderColor: C.ivory3, borderRadius: 5, paddingHorizontal: 12, height: 44, fontFamily: F.ui, fontSize: 16, color: C.ink, backgroundColor: '#FFFDF8' },
+  row: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 14 },
 });
