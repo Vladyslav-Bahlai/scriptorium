@@ -28,11 +28,13 @@ appId: com.vladbahlai.scriptorium
 - pressKey: Enter
 - inputText: "bread"
 - takeScreenshot: 03-checklist-keyboard
-- assertVisible: "bread"
+- assertVisible:
+    text: "bread"
+    enabled: true
 - hideKeyboard
 - tapOn: "Готово"
 - assertVisible: "milk"
-- assertVisible: ".*First line.*"
+- assertVisible: "First line"
 - takeScreenshot: 04-home
 # Надёжность: «убили» приложение — заметка на месте
 - stopApp
@@ -73,7 +75,7 @@ appId: com.vladbahlai.scriptorium
 - assertNotVisible: "milk"
 - tapOn: "Меню"
 - tapOn: "Корзина"
-- assertVisible: ".*First line.*"
+- assertVisible: "First line"
 - tapOn: "Восстановить"
 - tapOn: "Назад"
 - assertVisible: "milk"

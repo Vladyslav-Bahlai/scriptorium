@@ -35,6 +35,20 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
   const [blocks, setBlocks] = useState<EBlock[]>(() => withKeys(parseBlocks(note.body)));
   const [sheet, setSheet] = useState<null | 'style' | 'more' | 'category'>(null);
   const refs = useRef<({ focus: () => void } | null)[]>([]);
+  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const viewH = useRef(0);
+  const scrollY = useRef(0);
+  const blockY = useRef<number[]>([]);
+  const blockH = useRef<number[]>([]);
+  const bodyY = useRef(170);
+  /** Держать строку с курсором над нижней панелью инструментов. */
+  const keepVisible = (i: number) => {
+    const y = blockY.current[i], h = blockH.current[i];
+    if (y === undefined || !viewH.current) return;
+    const bottom = bodyY.current + y + h;
+    const visibleBottom = scrollY.current + viewH.current - 100 /* панель */;
+    if (bottom > visibleBottom) scrollRef.current?.scrollTo({ y: bottom - viewH.current + 100, animated: true });
+  };
   const focusIdx = useRef<number>(-1);
   const pendingFocus = useRef<number | null>(!note.title && note.body.replace(/- \[ \] ?/g, '').trim() === '' ? 0 : null);
 
@@ -134,7 +148,9 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={{ paddingBottom: 130 }} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef as never} contentContainerStyle={{ paddingBottom: 130 }} keyboardShouldPersistTaps="handled"
+          onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
+          onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32}>
           <TextInput
             value={title}
             onChangeText={(t) => commit(t, blocks)}
@@ -155,14 +171,14 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
             <View style={s.chip}><Text style={[s.chipText, { fontFamily: F.ui }]}>{fullDate(note.updated)}</Text></View>
           </View>
 
-          <View style={s.body}>
+          <View style={s.body} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)}>
             {blocks.map((b, i) =>
               b.kind === 'text' ? (
+                <View key={b.key} onLayout={(e) => { blockY.current[i] = e.nativeEvent.layout.y; blockH.current[i] = e.nativeEvent.layout.height; if (focusIdx.current === i) keepVisible(i); }}>
                 <TextInput
-                  key={b.key}
                   ref={(r) => { refs.current[i] = r; }}
                   value={b.text}
-                  onFocus={() => (focusIdx.current = i)}
+                  onFocus={() => { focusIdx.current = i; setTimeout(() => keepVisible(i), 250); }}
                   onChangeText={(t) => setBlock(i, { ...b, text: t })}
                   placeholder={i === 0 && blocks.length === 1 ? 'Начните писать…' : undefined}
                   placeholderTextColor="rgba(44,36,51,0.35)"
@@ -171,13 +187,14 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
                   style={[s.text, textStyle]}
                   onKeyPress={(e) => e.nativeEvent.key === 'Backspace' && b.text === '' && removeBlock(i)}
                 />
+                </View>
               ) : (
-                <View key={b.key} style={s.checkRow}>
+                <View key={b.key} style={s.checkRow} onLayout={(e) => { blockY.current[i] = e.nativeEvent.layout.y; blockH.current[i] = e.nativeEvent.layout.height; if (focusIdx.current === i) keepVisible(i); }}>
                   <CheckBox checked={b.checked} size={21} onPress={() => setBlock(i, { ...b, checked: !b.checked })} />
                   <TextInput
                     ref={(r) => { refs.current[i] = r; }}
                     value={b.text}
-                    onFocus={() => (focusIdx.current = i)}
+                    onFocus={() => { focusIdx.current = i; setTimeout(() => keepVisible(i), 250); }}
                     onChangeText={(t) => setBlock(i, { ...b, text: t })}
                     placeholder="Пункт"
                     placeholderTextColor="rgba(44,36,51,0.3)"
