@@ -77,9 +77,9 @@ export function CheckBox({ checked, size = 16, onPress }: { checked: boolean; si
 }
 
 /** Сургучная печать (главная кнопка). */
-export function WaxButton({ onPress, children, size = 64, style }: { onPress: () => void; children: React.ReactNode; size?: number; style?: StyleProp<ViewStyle> }) {
+export function WaxButton({ onPress, children, size = 64, style, label }: { onPress: () => void; children: React.ReactNode; size?: number; style?: StyleProp<ViewStyle>; label?: string }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ width: size, height: size, opacity: pressed ? 0.85 : 1 }, st.waxShadow, style]}>
+    <Pressable onPress={onPress} accessibilityLabel={label} accessibilityRole="button" style={({ pressed }) => [{ width: size, height: size, opacity: pressed ? 0.85 : 1 }, st.waxShadow, style]}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Defs>
           <RadialGradient id="wax" cx="35%" cy="30%" r="75%">

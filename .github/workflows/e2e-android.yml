@@ -1,0 +1,48 @@
+name: e2e-android
+# Проверка интерфейса на настоящем Android-эмуляторе: сценарии Maestro + скриншоты.
+on: workflow_dispatch
+defaults:
+  run:
+    working-directory: app
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild -p android --clean --no-install
+      - name: Сборка APK (x86_64 для эмулятора)
+        run: cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - name: KVM для эмулятора
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Maestro
+        run: curl -fsSL "https://get.maestro.mobile.dev" | bash
+      - name: Эмулятор + сценарии
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          working-directory: app
+          script: |
+            adb install android/app/build/outputs/apk/release/app-release.apk
+            mkdir -p e2e-out
+            $HOME/.maestro/bin/maestro test e2e --test-output-dir e2e-out --format junit --output e2e-out/report.xml || (adb exec-out screencap -p > e2e-out/fail.png; exit 1)
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 3
+          name: e2e-screens
+          path: |
+            app/e2e-out
+            app/e2e/*.png
+            app/*.png

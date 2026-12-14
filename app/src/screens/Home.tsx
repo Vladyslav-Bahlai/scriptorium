@@ -73,8 +73,8 @@ export default function Home(p: Props) {
             <Seal />
             <Text style={s.brandText}>{APP_NAME}</Text>
           </View>
-          <Pressable style={s.hbtn} onPress={p.onSearch} hitSlop={6}><Search size={23} color="#E9DFCC" strokeWidth={1.7} /></Pressable>
-          <Pressable style={s.hbtn} onPress={p.onMenu} hitSlop={6}><Menu size={24} color="#E9DFCC" strokeWidth={1.7} /></Pressable>
+          <Pressable style={s.hbtn} onPress={p.onSearch} hitSlop={6} accessibilityLabel="Поиск"><Search size={23} color="#E9DFCC" strokeWidth={1.7} /></Pressable>
+          <Pressable style={s.hbtn} onPress={p.onMenu} hitSlop={6} accessibilityLabel="Меню"><Menu size={24} color="#E9DFCC" strokeWidth={1.7} /></Pressable>
         </View>
       </Bar>
 
@@ -98,10 +98,10 @@ export default function Home(p: Props) {
         {rest.length > 0 && <><SectionTitle>{p.filter.kind === 'pinned' ? 'Закреплённые' : 'Все заметки'}</SectionTitle>{grid(rest)}</>}
       </ScrollView>
 
-      <Pressable style={s.fab2} onPress={() => p.onNew(true)}>
+      <Pressable style={s.fab2} onPress={() => p.onNew(true)} accessibilityLabel="Новый чек-лист">
         <ListChecks size={24} color={C.brown2} strokeWidth={1.8} />
       </Pressable>
-      <WaxButton style={s.fab} onPress={() => p.onNew(false)} size={66}>
+      <WaxButton style={s.fab} onPress={() => p.onNew(false)} size={66} label="Новая заметка">
         <Feather size={30} color="#FFE9D6" strokeWidth={1.7} />
       </WaxButton>
     </View>
@@ -123,6 +123,9 @@ export function NoteCard({ n, cat, onPress, onLongPress }: { n: Note; cat?: stri
   const items = checkItems(n.body);
   const text = previewText(n.body, 6);
   const font = NOTE_FONTS[n.font];
+  // Рукописный и старинный шрифты мельче на глаз — масштабируем под «Книжный».
+  const fs = Math.round(14 * (font.size / 17));
+  const ff = { fontFamily: font.family, fontSize: fs, lineHeight: Math.round(fs * 1.4) };
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350}
       style={({ pressed }) => [s.card, { backgroundColor: col.bg, borderColor: col.border }, pressed && { opacity: 0.85 }]}>
@@ -141,11 +144,11 @@ export function NoteCard({ n, cat, onPress, onLongPress }: { n: Note; cat?: stri
           {items.slice(0, 5).map((it, i) => (
             <View key={i} style={s.ci}>
               <CheckBox checked={it.checked} size={16} />
-              <Text style={[s.ciText, { fontFamily: font.family }, it.checked && s.ciDone]} numberOfLines={2}>{it.text}</Text>
+              <Text style={[s.ciText, ff, it.checked && s.ciDone]} numberOfLines={2}>{it.text}</Text>
             </View>
           ))}
           {items.length > 5 && <Text style={s.more}>и ещё {items.length - 5}</Text>}
-          {!!text && <Text style={[s.cardText, { fontFamily: font.family }]} numberOfLines={6}>{text}</Text>}
+          {!!text && <Text style={[s.cardText, ff]} numberOfLines={6}>{text}</Text>}
           {!n.title && !text && !items.length && <Text style={s.hidden}>Пустой лист</Text>}
         </>
       )}

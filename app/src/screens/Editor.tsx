@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronLeft, Ellipsis, Folder, ListChecks, Palette, Pin, Redo2, Undo2 } from 'lucide-react-native';
 import type { Note } from '../note-format';
@@ -19,16 +19,20 @@ type Props = {
   onTrash: () => void;
 };
 
-type Snap = { title: string; blocks: Block[] };
+type EBlock = Block & { key: string };
+type Snap = { title: string; blocks: EBlock[] };
+let keySeq = 0;
+const withKeys = (bs: Block[]): EBlock[] => bs.map((b) => ({ ...b, key: `b${++keySeq}` }));
+const strip = (bs: EBlock[]): Block[] => bs.map(({ key: _k, ...b }) => b as Block);
 
 export default function Editor({ note, categories, onChange, onClose, onTrash }: Props) {
   const ins = useSafeAreaInsets();
   const [title, setTitle] = useState(note.title);
-  const [blocks, setBlocks] = useState<Block[]>(() => parseBlocks(note.body));
+  const [blocks, setBlocks] = useState<EBlock[]>(() => withKeys(parseBlocks(note.body)));
   const [sheet, setSheet] = useState<null | 'style' | 'more' | 'category'>(null);
   const refs = useRef<({ focus: () => void } | null)[]>([]);
   const focusIdx = useRef<number>(-1);
-  const pendingFocus = useRef<number | null>(null);
+  const pendingFocus = useRef<number | null>(!note.title && note.body.replace(/- \[ \] ?/g, '').trim() === '' ? 0 : null);
 
   // История для «отменить / вернуть»: снимок пишется не чаще раза в 700 мс набора.
   const past = useRef<Snap[]>([]);
@@ -36,7 +40,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
   const lastSnapAt = useRef(0);
   const [, force] = useState(0);
 
-  const commit = (nextTitle: string, nextBlocks: Block[]) => {
+  const commit = (nextTitle: string, nextBlocks: EBlock[]) => {
     const now = Date.now();
     if (now - lastSnapAt.current > 700) {
       past.current.push({ title, blocks });
@@ -46,7 +50,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
     }
     setTitle(nextTitle);
     setBlocks(nextBlocks);
-    onChange({ title: nextTitle, body: serializeBlocks(nextBlocks) });
+    onChange({ title: nextTitle, body: serializeBlocks(strip(nextBlocks)) });
   };
 
   const restore = (from: React.MutableRefObject<Snap[]>, to: React.MutableRefObject<Snap[]>) => {
@@ -56,7 +60,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
     lastSnapAt.current = 0;
     setTitle(snap.title);
     setBlocks(snap.blocks);
-    onChange({ title: snap.title, body: serializeBlocks(snap.blocks) });
+    onChange({ title: snap.title, body: serializeBlocks(strip(snap.blocks)) });
     force((x) => x + 1);
   };
 
@@ -67,11 +71,11 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
     }
   });
 
-  const setBlock = (i: number, b: Block) => commit(title, blocks.map((x, j) => (j === i ? b : x)));
+  const setBlock = (i: number, b: Block) => commit(title, blocks.map((x, j) => (j === i ? { ...b, key: x.key } : x)));
 
   const insertCheckAfter = (i: number) => {
     const next = [...blocks];
-    next.splice(i + 1, 0, { kind: 'check', text: '', checked: false });
+    next.splice(i + 1, 0, { kind: 'check', text: '', checked: false, key: `b${++keySeq}` });
     pendingFocus.current = i + 1;
     commit(title, next);
   };
@@ -89,7 +93,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
     const cur = blocks[i];
     if (cur && cur.kind === 'text' && cur.text === '') {
       pendingFocus.current = i;
-      return commit(title, blocks.map((x, j) => (j === i ? { kind: 'check', text: '', checked: false } : x)));
+      return commit(title, blocks.map((x, j) => (j === i ? { kind: 'check', text: '', checked: false, key: x.key } : x)));
     }
     insertCheckAfter(i);
   };
@@ -105,19 +109,19 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
 
   const share = () => {
     setSheet(null);
-    Share.share({ message: [title, serializeBlocks(blocks)].filter(Boolean).join('\n\n') });
+    Share.share({ message: [title, serializeBlocks(strip(blocks))].filter(Boolean).join('\n\n') });
   };
 
   return (
     <View style={{ flex: 1 }}>
       <SheetBackground bg={note.background} color={col.bg} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={[s.top, { paddingTop: ins.top + 6 }]}>
-          <TopBtn onPress={close}><ChevronLeft size={24} color="#4A3222" strokeWidth={2} /></TopBtn>
+          <TopBtn onPress={close} label="Назад"><ChevronLeft size={24} color="#4A3222" strokeWidth={2} /></TopBtn>
           <View style={{ width: 8 }} />
-          <TopBtn onPress={() => restore(past, future)} disabled={!past.current.length}><Undo2 size={21} color="#4A3222" strokeWidth={1.7} /></TopBtn>
-          <TopBtn onPress={() => restore(future, past)} disabled={!future.current.length}><Redo2 size={21} color="#4A3222" strokeWidth={1.7} /></TopBtn>
-          <TopBtn onPress={() => onChange({ pinned: !note.pinned }, { touch: false, immediate: true })} on={note.pinned}>
+          <TopBtn onPress={() => restore(past, future)} disabled={!past.current.length} label="Отменить"><Undo2 size={21} color="#4A3222" strokeWidth={1.7} /></TopBtn>
+          <TopBtn onPress={() => restore(future, past)} disabled={!future.current.length} label="Вернуть"><Redo2 size={21} color="#4A3222" strokeWidth={1.7} /></TopBtn>
+          <TopBtn onPress={() => onChange({ pinned: !note.pinned }, { touch: false, immediate: true })} on={note.pinned} label="Закрепить">
             <Pin size={20} color={note.pinned ? C.wine : '#4A3222'} strokeWidth={1.9} fill={note.pinned ? 'rgba(123,45,59,0.15)' : 'none'} />
           </TopBtn>
           <Pressable onPress={close} style={s.done}>
@@ -134,8 +138,9 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
             placeholderTextColor="rgba(46,31,21,0.35)"
             style={s.title}
             multiline
-            blurOnSubmit
+            submitBehavior="blurAndSubmit"
             returnKeyType="next"
+            underlineColorAndroid="transparent"
             onSubmitEditing={() => refs.current[0]?.focus()}
           />
           <View style={s.meta}>
@@ -150,7 +155,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
             {blocks.map((b, i) =>
               b.kind === 'text' ? (
                 <TextInput
-                  key={i}
+                  key={b.key}
                   ref={(r) => { refs.current[i] = r; }}
                   value={b.text}
                   onFocus={() => (focusIdx.current = i)}
@@ -158,11 +163,12 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
                   placeholder={i === 0 && blocks.length === 1 ? 'Начните писать…' : undefined}
                   placeholderTextColor="rgba(44,36,51,0.35)"
                   multiline
+                  underlineColorAndroid="transparent"
                   style={[s.text, textStyle]}
                   onKeyPress={(e) => e.nativeEvent.key === 'Backspace' && b.text === '' && removeBlock(i)}
                 />
               ) : (
-                <View key={i} style={s.checkRow}>
+                <View key={b.key} style={s.checkRow}>
                   <CheckBox checked={b.checked} size={21} onPress={() => setBlock(i, { ...b, checked: !b.checked })} />
                   <TextInput
                     ref={(r) => { refs.current[i] = r; }}
@@ -172,8 +178,9 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
                     placeholder="Пункт"
                     placeholderTextColor="rgba(44,36,51,0.3)"
                     style={[s.checkText, textStyle, b.checked && s.checkDone]}
-                    blurOnSubmit={false}
+                    submitBehavior="submit"
                     returnKeyType="next"
+                    underlineColorAndroid="transparent"
                     onSubmitEditing={() => (b.text === '' ? setBlock(i, { kind: 'text', text: '' }) : insertCheckAfter(i))}
                     onKeyPress={(e) => e.nativeEvent.key === 'Backspace' && b.text === '' && removeBlock(i)}
                   />
@@ -185,9 +192,9 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
 
         <View style={[s.toolsOuter, { bottom: ins.bottom + 18 }]}>
           <View style={s.tools}>
-            <Tool onPress={addCheck}><ListChecks size={23} color="#4A3222" strokeWidth={1.8} /></Tool>
-            <Tool onPress={() => setSheet('style')}><Palette size={22} color="#4A3222" strokeWidth={1.7} /></Tool>
-            <Tool onPress={() => setSheet('more')}><Ellipsis size={22} color="#4A3222" strokeWidth={1.7} /></Tool>
+            <Tool onPress={addCheck} label="Добавить пункт чек-листа"><ListChecks size={23} color="#4A3222" strokeWidth={1.8} /></Tool>
+            <Tool onPress={() => setSheet('style')} label="Оформление"><Palette size={22} color="#4A3222" strokeWidth={1.7} /></Tool>
+            <Tool onPress={() => setSheet('more')} label="Ещё"><Ellipsis size={22} color="#4A3222" strokeWidth={1.7} /></Tool>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -220,16 +227,16 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
   );
 }
 
-function TopBtn({ children, onPress, disabled, on }: { children: React.ReactNode; onPress: () => void; disabled?: boolean; on?: boolean }) {
+function TopBtn({ children, onPress, disabled, on, label }: { children: React.ReactNode; onPress: () => void; disabled?: boolean; on?: boolean; label: string }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={[s.eb, disabled && { opacity: 0.4 }, on && { borderColor: C.wine2 }]}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} accessibilityRole="button" style={[s.eb, disabled && { opacity: 0.4 }, on && { borderColor: C.wine2 }]}>
       {children}
     </Pressable>
   );
 }
 
-function Tool({ children, onPress }: { children: React.ReactNode; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={({ pressed }) => [s.tool, pressed && { backgroundColor: C.accentSoft }]}>{children}</Pressable>;
+function Tool({ children, onPress, label }: { children: React.ReactNode; onPress: () => void; label: string }) {
+  return <Pressable onPress={onPress} accessibilityLabel={label} accessibilityRole="button" style={({ pressed }) => [s.tool, pressed && { backgroundColor: C.accentSoft }]}>{children}</Pressable>;
 }
 
 export function StyleSheetPanel({ visible, note, onClose, onPick }: { visible: boolean; note: Note; onClose: () => void; onPick: (p: Partial<Note>) => void }) {

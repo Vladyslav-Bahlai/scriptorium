@@ -12,7 +12,7 @@ function PageBar({ title, onBack, children }: { title: string; onBack: () => voi
   return (
     <Bar>
       <View style={s.head}>
-        <Pressable onPress={onBack} hitSlop={10} style={s.back}><ChevronLeft size={27} color="#E9DFCC" strokeWidth={2} /></Pressable>
+        <Pressable onPress={onBack} hitSlop={10} style={s.back} accessibilityLabel="Назад"><ChevronLeft size={27} color="#E9DFCC" strokeWidth={2} /></Pressable>
         <Text style={s.headText}>{title}</Text>
       </View>
       {children}

@@ -1,0 +1,67 @@
+# Сценарий на настоящем Android (эмулятор в GitHub Actions). Латиница — Maestro не печатает кириллицу.
+appId: com.vladbahlai.scriptorium
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Здесь пока пусто"
+    timeout: 20000
+- takeScreenshot: 01-empty
+- tapOn: "Новая заметка"
+- inputText: "First line"
+- takeScreenshot: 02-editor-keyboard
+- tapOn: "Добавить пункт чек-листа"
+- inputText: "milk"
+- pressKey: Enter
+- inputText: "bread"
+- takeScreenshot: 03-checklist-keyboard
+- assertVisible: "bread"
+- hideKeyboard
+- tapOn: "Готово"
+- assertVisible: "milk"
+- assertVisible: "First line"
+- takeScreenshot: 04-home
+# Надёжность: «убили» приложение — заметка на месте
+- stopApp
+- launchApp
+- assertVisible: "milk"
+- tapOn: "milk"
+- tapOn: "Оформление"
+- tapOn: "Клетка"
+- tapOn: "Рукописный"
+- takeScreenshot: 05-style-sheet
+- back
+- takeScreenshot: 06-editor-styled
+- tapOn: "Назад"
+- takeScreenshot: 07-home-styled
+# Меню, категория
+- tapOn: "Меню"
+- takeScreenshot: 08-drawer
+- tapOn: "Новая категория"
+- inputText: "Work"
+- tapOn: "Создать"
+- tapOn:
+    point: "90%,50%"
+- assertVisible: "Work"
+# Поиск
+- tapOn: "Поиск"
+- inputText: "MILK"
+- assertVisible: "milk"
+- takeScreenshot: 09-search
+- tapOn: "Назад"
+# Корзина через долгое нажатие
+- longPressOn: "milk"
+- tapOn: "В корзину"
+- tapOn: "Отменить"
+- assertVisible: "milk"
+- longPressOn: "milk"
+- tapOn: "В корзину"
+- tapOn: "Хорошо"
+- assertNotVisible: "milk"
+- tapOn: "Меню"
+- tapOn: "Корзина"
+- assertVisible: "First line"
+- tapOn: "Восстановить"
+- tapOn: "Назад"
+- assertVisible: "milk"
+- takeScreenshot: 10-final
