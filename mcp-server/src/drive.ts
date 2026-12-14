@@ -27,20 +27,25 @@ export async function folderId(token: string): Promise<string | null> {
   return r.files[0]?.id ?? null;
 }
 
-export async function ensureFolder(token: string): Promise<string> {
-  const id = await folderId(token);
-  if (id) return id;
-  const r = await call<{ id: string }>(token, `${API}/files?fields=id`, {
+async function findOrCreate(token: string, name: string, parent: string): Promise<string> {
+  const r = await call<{ files: { id: string }[] }>(token, `${API}/files?q=${q(`name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false and '${parent}' in parents`)}&fields=files(id)`);
+  if (r.files[0]) return r.files[0].id;
+  const c = await call<{ id: string }>(token, `${API}/files?fields=id`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: FOLDER, mimeType: 'application/vnd.google-apps.folder', parents: ['root'] }),
+    body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: [parent] }),
   });
-  return r.id;
+  return c.id;
+}
+
+/** Папка заметок: Scriptorium/notes — та же, что у приложения. */
+export async function notesFolder(token: string): Promise<string> {
+  return findOrCreate(token, 'notes', await findOrCreate(token, FOLDER, 'root'));
 }
 
 export type FileInfo = { id: string; name: string; modifiedTime: string };
 
 export async function listFiles(token: string, folder: string): Promise<FileInfo[]> {
-  const r = await call<{ files: FileInfo[] }>(token, `${API}/files?q=${q(`'${folder}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`)}&orderBy=modifiedTime desc&pageSize=100&fields=files(id,name,modifiedTime)`);
+  const r = await call<{ files: FileInfo[] }>(token, `${API}/files?q=${q(`'${folder}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`)}&orderBy=modifiedTime desc&pageSize=1000&fields=files(id,name,modifiedTime)`);
   return r.files;
 }
 

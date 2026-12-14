@@ -8,6 +8,8 @@ import { C, F } from '../theme';
 import { Seal } from '../ui/kit';
 import { name as APP_NAME } from '../appName.json';
 import type { Filter } from './Home';
+import type { SyncState } from '../sync/controller';
+import { fullDate } from '../text';
 
 type Props = {
   visible: boolean;
@@ -21,6 +23,7 @@ type Props = {
   onSettings: () => void;
   onNewCategory: () => void;
   onCategoryLong: (c: Category) => void;
+  sync: SyncState;
 };
 
 export default function Drawer(p: Props) {
@@ -37,8 +40,11 @@ export default function Drawer(p: Props) {
             <Text style={s.titleText}>{APP_NAME}</Text>
           </View>
           <View style={s.prof}>
-            <Text style={s.profText}>Заметки хранятся на этом телефоне</Text>
-            <Text style={s.profHint}>Копия в Google Drive появится на этапе синхронизации</Text>
+            <Text style={s.profText}>{p.sync.email ?? 'Заметки только на этом телефоне'}</Text>
+            <Text style={s.profHint}>{p.sync.status === 'off' ? 'Войдите в Google в Настройках — появится копия в Drive'
+              : p.sync.status === 'error' ? `Ошибка синхронизации: ${p.sync.error}`
+              : p.sync.status === 'syncing' ? 'Синхронизация…'
+              : `Всё в Google Drive${p.sync.lastSyncAt ? ' · ' + fullDate(p.sync.lastSyncAt) : ''}`}</Text>
           </View>
           <ScrollView>
             <Item icon={<NotebookPen size={20} color={p.filter.kind === 'all' ? '#E9CF91' : ic} strokeWidth={1.7} />} label="Все заметки" n={p.counts.all}

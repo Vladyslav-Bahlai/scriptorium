@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Bell, Feather, ListChecks, Lock, Menu, Pin, Search } from 'lucide-react-native';
+import { Bell, CloudAlert, CloudCheck, CloudOff, Feather, ListChecks, Lock, Menu, Pin, RefreshCw, Search } from 'lucide-react-native';
+import type { SyncState } from '../sync/controller';
 import type { Note } from '../note-format';
 import { checkItems, previewText } from '../note-format/blocks';
 import type { Category } from '../data/repo';
@@ -22,6 +23,8 @@ type Props = {
   onSearch: () => void;
   onTogglePin: (id: string) => void;
   onTrash: (id: string) => void;
+  sync: SyncState;
+  onSyncPress: () => void;
 };
 
 /** Примерная высота карточки — для раскладки в две колонки. */
@@ -73,6 +76,9 @@ export default function Home(p: Props) {
             <Seal />
             <Text style={s.brandText}>{APP_NAME}</Text>
           </View>
+          <Pressable style={s.hbtn} onPress={p.onSyncPress} hitSlop={6} accessibilityLabel="Синхронизация">
+            <SyncIcon st={p.sync} />
+          </Pressable>
           <Pressable style={s.hbtn} onPress={p.onSearch} hitSlop={6} accessibilityLabel="Поиск"><Search size={23} color="#E9DFCC" strokeWidth={1.7} /></Pressable>
           <Pressable style={s.hbtn} onPress={p.onMenu} hitSlop={6} accessibilityLabel="Меню"><Menu size={24} color="#E9DFCC" strokeWidth={1.7} /></Pressable>
         </View>
@@ -106,6 +112,13 @@ export default function Home(p: Props) {
       </WaxButton>
     </View>
   );
+}
+
+function SyncIcon({ st }: { st: SyncState }) {
+  if (st.status === 'syncing') return <RefreshCw size={21} color="#E9CF91" strokeWidth={1.8} />;
+  if (st.status === 'error') return <CloudAlert size={23} color="#E58B7A" strokeWidth={1.8} />;
+  if (st.status === 'off') return <CloudOff size={22} color="#A8977A" strokeWidth={1.7} />;
+  return <CloudCheck size={23} color="#A9CF9A" strokeWidth={1.8} />;
 }
 
 function Chip({ label, on, onPress, dot, count }: { label: string; on: boolean; onPress: () => void; dot?: string; count?: number }) {

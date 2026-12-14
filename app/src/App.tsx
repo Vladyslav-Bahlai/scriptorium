@@ -11,6 +11,7 @@ import { Caveat_500Medium } from '@expo-google-fonts/caveat';
 import { Store } from './data/store';
 import { openSql } from './data/sqlite';
 import { seedDemo } from './data/demo';
+import { SyncController } from './sync/controller';
 import type { Category } from './data/repo';
 import { C, CATEGORY_COLORS, F } from './theme';
 import Home, { type Filter } from './screens/Home';
@@ -23,8 +24,11 @@ import { Btn } from './ui/kit';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const store = new Store(openSql(), 'phone');
+const sql = openSql();
+const store = new Store(sql, 'phone');
 seedDemo(store);
+const sync = new SyncController(store, sql);
+sync.start();
 
 type Screen = { name: 'home' } | { name: 'editor'; id: string } | { name: 'search' } | { name: 'trash' } | { name: 'settings' } | { name: 'spike' };
 
@@ -35,6 +39,7 @@ export default function App() {
     NunitoSans_400Regular, NunitoSans_600SemiBold, NunitoSans_700Bold, Caveat_500Medium,
   });
   useSyncExternalStore(store.subscribe, store.getVersion);
+  const syncState = useSyncExternalStore(sync.subscribe, sync.getState);
   const [stack, setStack] = useState<Screen[]>([{ name: 'home' }]);
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
   const [drawer, setDrawer] = useState(false);
@@ -103,6 +108,7 @@ export default function App() {
       <Home notes={notes} categories={store.categories()} filter={filter} setFilter={setFilter}
         onOpen={(id) => push({ name: 'editor', id })} onNew={newNote} onMenu={() => setDrawer(true)}
         onSearch={() => push({ name: 'search' })}
+        sync={syncState} onSyncPress={() => (syncState.status === 'off' ? push({ name: 'settings' }) : sync.syncNow())}
         onTogglePin={(id) => store.update(id, { pinned: !store.get(id)!.pinned }, { touch: false, immediate: true })}
         onTrash={trashWithUndo} />
     );
@@ -119,7 +125,9 @@ export default function App() {
   } else if (screen.name === 'trash') {
     body = <TrashPage notes={notes} onBack={pop} onRestore={(id) => store.restore(id)} onDelete={(id) => store.deleteForever(id)} onEmpty={() => store.emptyTrash()} />;
   } else if (screen.name === 'settings') {
-    body = <SettingsPage onBack={pop} onSpike={() => push({ name: 'spike' })} stats={{ notes: counts.all, trash: counts.trash }} />;
+    body = <SettingsPage onBack={pop} onSpike={() => push({ name: 'spike' })} stats={{ notes: counts.all, trash: counts.trash }} sync={syncState}
+      onSignIn={() => sync.signIn().catch((e) => Alert.alert('Вход не удался', String(e?.message ?? e)))} onSignOut={() => sync.signOut()}
+      onSyncNow={() => sync.syncNow()} onAuto={(v) => sync.setAuto(v)} />;
   } else if (screen.name === 'spike') {
     body = <SpikeScreen onBack={pop} />;
   }
@@ -128,7 +136,7 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style={screen.name === 'editor' ? 'dark' : 'light'} />
       <View style={{ flex: 1, backgroundColor: C.ivory }}>{body}</View>
-      <Drawer visible={drawer} onClose={() => setDrawer(false)} filter={filter} categories={store.categories()} counts={counts}
+      <Drawer visible={drawer} onClose={() => setDrawer(false)} filter={filter} sync={syncState} categories={store.categories()} counts={counts}
         onFilter={(f) => { setFilter(f); setStack([{ name: 'home' }]); }}
         onSearch={() => push({ name: 'search' })} onTrash={() => push({ name: 'trash' })} onSettings={() => push({ name: 'settings' })}
         onNewCategory={() => setNewCat(true)} onCategoryLong={(c) => setCatMenu(c)} />

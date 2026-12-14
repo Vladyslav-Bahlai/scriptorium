@@ -115,6 +115,31 @@ export class Store {
     for (const n of this.all()) if (n.trashed) this.deleteForever(n.id);
   }
 
+  // ---------- для синхронизации ----------
+  /** Записать пришедшую из Drive версию как есть (без изменения rev/даты). */
+  putRemote(n: Note) {
+    const t = this.pending.get(n.id);
+    if (t) clearTimeout(t);
+    this.pending.delete(n.id);
+    this.notes.set(n.id, n);
+    repo.saveNote(this.db, n);
+    this.emit();
+  }
+  /** Удалена в Drive: убрать локально без «надгробия» (чтобы не удалять в Drive повторно). */
+  removeRemote(id: string) {
+    const t = this.pending.get(id);
+    if (t) clearTimeout(t);
+    this.pending.delete(id);
+    this.notes.delete(id);
+    this.db.run(`DELETE FROM notes WHERE id=?`, [id]);
+    this.emit();
+  }
+  /** Копия заметки с новым id (проигравшая сторона конфликта). */
+  createCopy(src: Note, title: string): Note {
+    const { id: _id, rev: _rev, created: _c, ...rest } = src;
+    return this.create({ ...rest, title, pinned: false });
+  }
+
   addCategory(name: string, color: string): Category {
     const c: Category = { id: ulid(this.now().getTime()), name: name.trim(), color, ord: this.cats.length + 1 };
     repo.saveCategory(this.db, c);

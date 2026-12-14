@@ -16,7 +16,7 @@ export interface Category {
   ord: number;
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 export function migrate(db: Sql) {
   db.exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`);
@@ -34,17 +34,59 @@ export function migrate(db: Sql) {
         dirty INTEGER NOT NULL DEFAULT 1
       )`);
       db.exec(`CREATE TABLE IF NOT EXISTS categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL, ord INTEGER NOT NULL)`);
+      db.run(`INSERT OR REPLACE INTO meta(key,value) VALUES('schema','1')`);
+    });
+  }
+  if (v < 2) {
+    // Синхронизация: где лежит копия в Drive, её версия и какая ревизия заметки уже отправлена.
+    db.tx(() => {
+      db.exec(`ALTER TABLE notes ADD COLUMN driveId TEXT`);
+      db.exec(`ALTER TABLE notes ADD COLUMN driveVersion TEXT`);
+      db.exec(`ALTER TABLE notes ADD COLUMN syncedRev INTEGER NOT NULL DEFAULT 0`);
+      db.exec(`CREATE TABLE IF NOT EXISTS tombstones (id TEXT PRIMARY KEY, driveId TEXT)`);
+      db.exec(`CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT)`);
       db.run(`INSERT OR REPLACE INTO meta(key,value) VALUES('schema',?)`, [String(SCHEMA_VERSION)]);
     });
   }
+}
+
+export type SyncMeta = { driveId: string | null; driveVersion: string | null; syncedRev: number };
+
+export function getSyncMeta(db: Sql, id: string): SyncMeta | null {
+  return db.all<SyncMeta>(`SELECT driveId, driveVersion, syncedRev FROM notes WHERE id=?`, [id])[0] ?? null;
+}
+export function setSyncMeta(db: Sql, id: string, m: SyncMeta) {
+  db.run(`UPDATE notes SET driveId=?, driveVersion=?, syncedRev=? WHERE id=?`, [m.driveId, m.driveVersion, m.syncedRev, id]);
+}
+export function findByDriveId(db: Sql, driveId: string): string | null {
+  return db.all<{ id: string }>(`SELECT id FROM notes WHERE driveId=?`, [driveId])[0]?.id ?? null;
+}
+export function dirtyIds(db: Sql): string[] {
+  return db.all<{ id: string }>(`SELECT id FROM notes WHERE rev <> syncedRev`).map((r) => r.id);
+}
+export function addTombstone(db: Sql, id: string, driveId: string | null) {
+  if (driveId) db.run(`INSERT OR REPLACE INTO tombstones(id, driveId) VALUES(?,?)`, [id, driveId]);
+}
+export function listTombstones(db: Sql): { id: string; driveId: string }[] {
+  return db.all(`SELECT id, driveId FROM tombstones`);
+}
+export function removeTombstone(db: Sql, id: string) {
+  db.run(`DELETE FROM tombstones WHERE id=?`, [id]);
+}
+export function kvGet(db: Sql, key: string): string | null {
+  return db.all<{ value: string }>(`SELECT value FROM kv WHERE key=?`, [key])[0]?.value ?? null;
+}
+export function kvSet(db: Sql, key: string, value: string | null) {
+  if (value === null) db.run(`DELETE FROM kv WHERE key=?`, [key]);
+  else db.run(`INSERT OR REPLACE INTO kv(key,value) VALUES(?,?)`, [key, value]);
 }
 
 type Row = Omit<Note, 'pinned' | 'locked' | 'trashed' | 'extra'> & {
   pinned: number; locked: number; trashed: number; extra: string;
 };
 
-const fromRow = (r: Row): Note => ({
-  ...r,
+const fromRow = ({ driveId: _a, driveVersion: _b, syncedRev: _c, dirty: _d, ...r }: Row & Record<string, unknown>): Note => ({
+  ...(r as Row),
   pinned: !!r.pinned, locked: !!r.locked, trashed: !!r.trashed,
   extra: safeJson(r.extra),
 });
@@ -73,6 +115,8 @@ export function saveNote(db: Sql, n: Note) {
 }
 
 export function deleteNote(db: Sql, id: string) {
+  const m = db.all<{ driveId: string | null }>(`SELECT driveId FROM notes WHERE id=?`, [id])[0];
+  if (m?.driveId) db.run(`INSERT OR REPLACE INTO tombstones(id, driveId) VALUES(?,?)`, [id, m.driveId]);
   db.run(`DELETE FROM notes WHERE id=?`, [id]);
 }
 

@@ -10,20 +10,20 @@ module.exports = {
     name,
     slug: 'scriptorium',
     scheme: 'scriptorium',
-    version: '0.1.0',
+    version: '0.2.0',
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
     ios: {
       bundleIdentifier: BUNDLE_ID,
-      buildNumber: '3',
+      buildNumber: '4',
       supportsTablet: false,
       entitlements: { 'com.apple.security.application-groups': [APP_GROUP] },
       infoPlist: { LSTAppGroup: APP_GROUP },
     },
     android: {
       package: BUNDLE_ID,
-      versionCode: 3,
+      versionCode: 4,
       adaptiveIcon: {
         backgroundColor: '#3E2A1E',
         foregroundImage: './assets/android-icon-foreground.png',

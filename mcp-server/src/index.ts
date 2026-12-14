@@ -5,6 +5,8 @@ import { createMcpHandler } from 'agents/mcp';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import * as drive from './drive';
+import { newNote, parseNote, serializeNote, type Note } from './note-format';
+import { previewText } from './blocks';
 
 export interface Env {
   OAUTH_KV: KVNamespace;
@@ -22,40 +24,76 @@ function buildServer(env: Env, props: Props) {
   const server = new McpServer({ name: 'scriptorium', version: '0.0.1' });
   const token = () => drive.googleAccessToken(env, props.googleRefresh);
 
+  const ULID = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const ulid = () => { let t = Date.now(), o = ''; for (let i = 0; i < 10; i++) { o = ULID[t % 32] + o; t = Math.floor(t / 32); } for (let i = 0; i < 16; i++) o += ULID[Math.floor(Math.random() * 32)]; return o; };
+  async function load(t: string, folder: string) {
+    const files = await drive.listFiles(t, folder);
+    const out: { file: drive.FileInfo; note: Note }[] = [];
+    await Promise.all(files.filter((f) => f.name.endsWith('.md')).map(async (f) => {
+      try { out.push({ file: f, note: parseNote(await drive.readFile(t, f.id)) }); } catch { /* чужой файл */ }
+    }));
+    return out.filter((x) => !x.note.trashed && !x.note.locked).sort((a, b) => b.note.updated.localeCompare(a.note.updated));
+  }
+  async function byId(t: string, id: string) {
+    const folder = await drive.notesFolder(t);
+    const hit = (await drive.listFiles(t, folder)).find((f) => f.name === `${id}.md`);
+    if (!hit) throw new Error('Заметка не найдена: ' + id);
+    const note = parseNote(await drive.readFile(t, hit.id));
+    if (note.locked) throw new Error('Заметка скрыта');
+    return { folder, file: hit, note };
+  }
+  const show = (n: Note) => `# ${n.title || 'Без названия'}\nid: ${n.id} · изменена ${n.updated}${n.pinned ? ' · закреплена' : ''}\n\n${n.body}`;
+
   server.registerTool('list_notes', {
     title: 'Список заметок',
-    description: 'Список заметок Scriptorium (файлы в папке Scriptorium на Google Drive пользователя): id, имя файла, дата изменения. Новые сверху.',
-    inputSchema: z.object({}),
+    description: 'Заметки Scriptorium пользователя (новые сверху): id, заголовок, первая строка. Можно отфильтровать по словам (регистр и ё/е не важны). Скрытые заметки не показываются.',
+    inputSchema: z.object({ query: z.string().optional().describe('слова для поиска по заголовку и тексту'), limit: z.number().optional() }),
     annotations: { readOnlyHint: true },
-  }, async () => {
+  }, async ({ query, limit }) => {
     const t = await token();
-    const f = await drive.folderId(t);
-    if (!f) return text('Папки Scriptorium в Google Drive пока нет.');
-    const files = await drive.listFiles(t, f);
-    return text(files.length ? files.map((x) => `${x.id}  ${x.name}  (${x.modifiedTime})`).join('\n') : 'Заметок нет.');
+    let list = await load(t, await drive.notesFolder(t));
+    const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
+    if (query) list = list.filter((x) => norm(query).split(/\s+/).every((w) => norm(x.note.title + '\n' + x.note.body).includes(w)));
+    list = list.slice(0, limit ?? 30);
+    if (!list.length) return text('Заметок не найдено.');
+    return text(list.map(({ note: n }) => `${n.id} · ${n.title || '(без названия)'} — ${previewText(n.body, 1).slice(0, 80)}`).join('\n'));
   });
 
   server.registerTool('read_note', {
     title: 'Прочитать заметку',
-    description: 'Полный текст заметки по id (id — из list_notes).',
-    inputSchema: z.object({ id: z.string().describe('id файла из list_notes') }),
+    description: 'Полный текст заметки по id (из list_notes). Чек-лист: строки «- [ ]» / «- [x]».',
+    inputSchema: z.object({ id: z.string() }),
     annotations: { readOnlyHint: true },
-  }, async ({ id }) => text(await drive.readFile(await token(), id)));
+  }, async ({ id }) => text(show((await byId(await token(), id)).note)));
 
   server.registerTool('write_note', {
     title: 'Записать заметку',
-    description: 'Создаёт новую заметку (если id не указан) или полностью перезаписывает существующую. Пишется файл .md в папку Scriptorium на Google Drive.',
+    description: 'Без id — создаёт новую заметку. С id — заменяет заголовок и/или текст существующей (цвет, закрепление, категория сохраняются). Текст — Markdown, чек-лист строками «- [ ] пункт».',
     inputSchema: z.object({
-      title: z.string().describe('Заголовок; станет именем файла для новой заметки'),
-      text: z.string().describe('Текст заметки (Markdown, чек-лист: строки «- [ ] пункт»)'),
-      id: z.string().optional().describe('id существующей заметки, чтобы перезаписать её'),
+      title: z.string().optional(),
+      text: z.string().optional().describe('новый текст целиком'),
+      append: z.string().optional().describe('дописать в конец (вместо text)'),
+      id: z.string().optional(),
     }),
     annotations: { readOnlyHint: false, destructiveHint: true },
-  }, async ({ title, text: body, id }) => {
+  }, async ({ title, text: body, append, id }) => {
     const t = await token();
-    const f = await drive.ensureFolder(t);
-    const r = await drive.writeFile(t, f, `${title.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'Заметка'}.md`, `# ${title}\n\n${body}\n`, id);
-    return text(`Готово: ${r.name} (id ${r.id})`);
+    const now = new Date().toISOString();
+    if (!id) {
+      const folder = await drive.notesFolder(t);
+      const n = newNote(ulid(), now, 'mcp', { title: title ?? '', body: body ?? append ?? '' });
+      await drive.writeFile(t, folder, `${n.id}.md`, serializeNote(n));
+      return text(`Создана заметка «${n.title || 'без названия'}» (id ${n.id}).`);
+    }
+    const { folder, file, note } = await byId(t, id);
+    const next: Note = {
+      ...note,
+      title: title ?? note.title,
+      body: append ? note.body.replace(/\s*$/, '') + '\n' + append : body ?? note.body,
+      updated: now, updatedBy: 'mcp', rev: note.rev + 1,
+    };
+    await drive.writeFile(t, folder, file.name, serializeNote(next), file.id);
+    return text(`Заметка «${next.title || 'без названия'}» обновлена.`);
   });
   return server;
 }

@@ -6,7 +6,9 @@ import type { Note } from '../note-format';
 import { previewText } from '../note-format/blocks';
 import { humanDate, matches, snippet } from '../text';
 import { C, F, NOTE_COLORS } from '../theme';
-import { Bar, Btn, Win } from '../ui/kit';
+import { Bar, Btn, Toggle, Win } from '../ui/kit';
+import type { SyncState } from '../sync/controller';
+import { fullDate } from '../text';
 
 function PageBar({ title, onBack, children }: { title: string; onBack: () => void; children?: React.ReactNode }) {
   return (
@@ -83,14 +85,37 @@ export function TrashPage({ notes, onBack, onRestore, onDelete, onEmpty }: {
   );
 }
 
-export function SettingsPage({ onBack, onSpike, stats }: { onBack: () => void; onSpike: () => void; stats: { notes: number; trash: number } }) {
+export function SettingsPage({ onBack, onSpike, stats, sync, onSignIn, onSignOut, onSyncNow, onAuto }: {
+  onBack: () => void; onSpike: () => void; stats: { notes: number; trash: number }; sync: SyncState;
+  onSignIn: () => void; onSignOut: () => void; onSyncNow: () => void; onAuto: (v: boolean) => void;
+}) {
   return (
     <View style={s.root}>
       <PageBar title="Настройки" onBack={onBack} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <Win>
-          <Text style={s.winTitle}>Хранение</Text>
-          <Text style={s.winText}>Сейчас заметки хранятся только на этом телефоне ({stats.notes} шт., в корзине {stats.trash}). Синхронизация с Google Drive — следующий этап.</Text>
+          <Text style={s.winTitle}>Google Drive</Text>
+          {sync.status === 'off' ? (
+            <>
+              <Text style={s.winText}>Сейчас заметки только на этом телефоне ({stats.notes} шт.). Войдите — и копия будет в папке Scriptorium вашего Google Drive, а другие устройства и Claude увидят те же заметки.</Text>
+              <Btn label="Войти через Google" main onPress={onSignIn} style={{ marginTop: 10 }} />
+            </>
+          ) : (
+            <>
+              <Text style={s.winText}>{sync.email}</Text>
+              <Text style={[s.winText, sync.status === 'error' && { color: C.wine }]}>
+                {sync.status === 'syncing' ? 'Синхронизация…' : sync.status === 'error' ? `Ошибка: ${sync.error}` : `Всё сохранено${sync.lastSyncAt ? ' · ' + fullDate(sync.lastSyncAt) : ''}`}
+              </Text>
+              <View style={s.setRow}>
+                <Text style={s.rowLabel}>Синхронизировать автоматически</Text>
+                <Toggle value={sync.auto} onChange={onAuto} />
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                <Btn label="Синхронизировать сейчас" main onPress={onSyncNow} />
+                <Btn label="Выйти" onPress={onSignOut} />
+              </View>
+            </>
+          )}
         </Win>
         <Win>
           <Text style={s.winTitle}>Проверки этапа 0</Text>
@@ -118,5 +143,7 @@ const s = StyleSheet.create({
   rowMeta: { fontFamily: F.metaItalic, fontSize: 14, color: C.meta, marginTop: 4 },
   rowBtns: { flexDirection: 'row', gap: 8, marginTop: 10 },
   winTitle: { fontFamily: F.title, fontSize: 22, color: C.cardTitle },
+  setRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, gap: 10 },
+  rowLabel: { flex: 1, fontFamily: F.ui, fontSize: 15, color: C.ink },
   winText: { fontFamily: F.ui, fontSize: 14, lineHeight: 20, color: C.inkSoft, marginTop: 4 },
 });
