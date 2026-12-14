@@ -1,0 +1,13 @@
+{
+  "name": "scriptorium-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "wrangler dev --port 8788", "typecheck": "tsc --noEmit", "deploy": "wrangler deploy" },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.4.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "agents": "^0.36.2",
+    "zod": "*"
+  },
+  "devDependencies": { "@cloudflare/workers-types": "*", "typescript": "*", "wrangler": "*" }
+}
