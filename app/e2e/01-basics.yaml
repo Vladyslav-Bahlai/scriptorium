@@ -10,6 +10,15 @@ appId: com.vladbahlai.scriptorium
 - tapOn: "Новая заметка"
 - inputText: "First line"
 - takeScreenshot: 02-editor-keyboard
+- assertVisible: "Добавить пункт чек-листа"
+- repeat:
+    times: 14
+    commands:
+      - pressKey: Enter
+      - inputText: "more"
+- inputText: " LASTLINE"
+- assertVisible: ".*LASTLINE.*"
+- takeScreenshot: 02b-long-text-keyboard
 - tapOn: "Добавить пункт чек-листа"
 - inputText: "milk"
 - pressKey: Enter

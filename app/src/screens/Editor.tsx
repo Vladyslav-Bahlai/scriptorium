@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronLeft, Ellipsis, Folder, ListChecks, Palette, Pin, Redo2, Undo2 } from 'lucide-react-native';
 import type { Note } from '../note-format';
@@ -9,6 +9,7 @@ import { fullDate } from '../text';
 import { BACKGROUNDS, C, COLOR_ORDER, F, NOTE_COLORS, NOTE_FONTS } from '../theme';
 import { CheckBox, SheetBackground } from '../ui/kit';
 import { BottomSheet, PickList, SheetLabel } from '../ui/Sheet';
+import { useKeyboardHeight } from '../ui/useKeyboard';
 import type { BackgroundKey, ColorKey, FontKey } from '../note-format';
 
 type Props = {
@@ -27,6 +28,9 @@ const strip = (bs: EBlock[]): Block[] => bs.map(({ key: _k, ...b }) => b as Bloc
 
 export default function Editor({ note, categories, onChange, onClose, onTrash }: Props) {
   const ins = useSafeAreaInsets();
+  const kb = useKeyboardHeight();
+  // Содержимое заканчивается над клавиатурой: так поле ввода с курсором само прокручивается в видимую часть.
+  const toolsBottom = kb > 0 ? 8 : ins.bottom + 18;
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<EBlock[]>(() => withKeys(parseBlocks(note.body)));
   const [sheet, setSheet] = useState<null | 'style' | 'more' | 'category'>(null);
@@ -115,7 +119,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
   return (
     <View style={{ flex: 1 }}>
       <SheetBackground bg={note.background} color={col.bg} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <View style={{ flex: 1, paddingBottom: kb }}>
         <View style={[s.top, { paddingTop: ins.top + 6 }]}>
           <TopBtn onPress={close} label="Назад"><ChevronLeft size={24} color="#4A3222" strokeWidth={2} /></TopBtn>
           <View style={{ width: 8 }} />
@@ -130,7 +134,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={{ paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingBottom: toolsBottom + 110 }} keyboardShouldPersistTaps="handled">
           <TextInput
             value={title}
             onChangeText={(t) => commit(t, blocks)}
@@ -190,14 +194,14 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
           </View>
         </ScrollView>
 
-        <View style={[s.toolsOuter, { bottom: ins.bottom + 18 }]}>
+        <View style={[s.toolsOuter, { bottom: toolsBottom }]}>
           <View style={s.tools}>
             <Tool onPress={addCheck} label="Добавить пункт чек-листа"><ListChecks size={23} color="#4A3222" strokeWidth={1.8} /></Tool>
             <Tool onPress={() => setSheet('style')} label="Оформление"><Palette size={22} color="#4A3222" strokeWidth={1.7} /></Tool>
             <Tool onPress={() => setSheet('more')} label="Ещё"><Ellipsis size={22} color="#4A3222" strokeWidth={1.7} /></Tool>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
 
       <StyleSheetPanel
         visible={sheet === 'style'} note={note} onClose={() => setSheet(null)}
