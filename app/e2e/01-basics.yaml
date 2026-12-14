@@ -3,6 +3,10 @@ appId: com.vladbahlai.scriptorium
 ---
 - launchApp:
     clearState: true
+# эмулятор иногда показывает «Pixel Launcher isn't responding» — закрываем
+- tapOn:
+    text: "Wait"
+    optional: true
 - extendedWaitUntil:
     visible: "Здесь пока пусто"
     timeout: 20000

@@ -4,6 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "REPLACE_AFTER_KV_CREATE" }]
+  "vars": { "PUBLIC_URL": "https://scriptorium-mcp.vladbahlai.workers.dev" },
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "313bf1acd5d24d768a2fa4e032b5b6fd" }]
   // Секреты (wrangler secret put): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ALLOWED_EMAILS
 }

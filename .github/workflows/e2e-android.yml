@@ -38,6 +38,8 @@ jobs:
           working-directory: app
           script: |
             adb install android/app/build/outputs/apk/release/app-release.apk
+            sleep 40
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
             mkdir -p e2e-out
             $HOME/.maestro/bin/maestro test e2e --test-output-dir e2e-out --format junit --output e2e-out/report.xml || (adb exec-out screencap -p > e2e-out/fail.png; exit 1)
       - if: always()
