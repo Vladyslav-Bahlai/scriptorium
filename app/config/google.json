@@ -1,6 +1,6 @@
 {
-  "_note": "Заполняется после создания OAuth-клиентов в Google Cloud Console (один проект для всех клиентов).",
-  "webClientId": "REPLACE_ME.apps.googleusercontent.com",
-  "iosClientId": "REPLACE_ME.apps.googleusercontent.com",
-  "iosUrlScheme": "com.googleusercontent.apps.REPLACE_ME"
+  "_note": "Google Cloud проект scriptorium-517708. Это публичные идентификаторы клиентов (не секреты).",
+  "webClientId": "85257711231-quai4i01f27co5fahoqp2v6necj62ra3.apps.googleusercontent.com",
+  "iosClientId": "85257711231-3c8gs9e9646i05vu3adq2v5d0p95m53l.apps.googleusercontent.com",
+  "iosUrlScheme": "com.googleusercontent.apps.85257711231-3c8gs9e9646i05vu3adq2v5d0p95m53l"
 }
