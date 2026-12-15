@@ -24,6 +24,22 @@ function device(name: string, drive: FakeDriveServer) {
 }
 
 describe('синхронизация через Drive', () => {
+  it('обычное редактирование на одном телефоне не даёт конфликтов, даже если Drive меняет версию сам', async () => {
+    const d = new FakeDriveServer();
+    const A = device('A', d);
+    const n = A.store.create({ title: 'Покупки', body: '- [ ] хлеб' });
+    for (let i = 0; i < 6; i++) {
+      await A.sync.sync();
+      // настоящий Drive иногда поднимает версию уже после ответа (тот же текст)
+      const f = [...d.files.values()][0];
+      d.edit(f.id, f.content);
+      A.store.update(n.id, { body: '- [ ] хлеб\n- [ ] сыр ' + i }, { immediate: true });
+      await A.sync.sync();
+    }
+    expect(A.store.all().filter((x) => !x.trashed).length).toBe(1);
+    expect(A.store.get(n.id)?.body).toContain('сыр 5');
+  });
+
   it('правка на A видна на B', async () => {
     const d = new FakeDriveServer();
     const A = device('A', d), B = device('B', d);

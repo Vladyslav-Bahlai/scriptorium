@@ -35,7 +35,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
   const [blocks, setBlocks] = useState<EBlock[]>(() => withKeys(parseBlocks(note.body)));
   const [sheet, setSheet] = useState<null | 'style' | 'more' | 'category'>(null);
   const refs = useRef<({ focus: () => void } | null)[]>([]);
-  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void; scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
   const viewH = useRef(0);
   const scrollY = useRef(0);
   const blockY = useRef<number[]>([]);
@@ -43,6 +43,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
   const bodyY = useRef(170);
   /** Держать строку с курсором над нижней панелью инструментов. */
   const keepVisible = (i: number) => {
+    if (i >= blocks.length - 1) { scrollRef.current?.scrollToEnd({ animated: true }); return; }
     const y = blockY.current[i], h = blockH.current[i];
     if (y === undefined || !viewH.current) return;
     const bottom = bodyY.current + y + h;

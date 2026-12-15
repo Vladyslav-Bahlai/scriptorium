@@ -67,10 +67,18 @@ export class SyncEngine {
     const meta = localId ? repo.getSyncMeta(this.db, localId) : null;
     if (meta && meta.driveVersion === f.version) return; // уже знаем эту версию
     let remote: Note;
+    let raw: string;
     try {
-      remote = parseNote(await this.drive.download(f.id));
+      raw = await this.drive.download(f.id);
+      remote = parseNote(raw);
     } catch {
       return; // чужой/битый файл — пропускаем, ничего не ломаем
+    }
+    // Drive вернул то же, что мы сами отправили последним (эхо своей записи или
+    // смена версии без смены содержимого) — это не чужая правка, конфликта нет.
+    if (localId && repo.kvGet(this.db, 'sent:' + localId) === raw) {
+      repo.setSyncMeta(this.db, localId, { ...meta!, driveVersion: f.version });
+      return;
     }
     const id = localId ?? remote.id;
     const local = this.store.get(id);
@@ -79,6 +87,7 @@ export class SyncEngine {
 
     if (!local || !localDirty) {
       this.store.putRemote(remote);
+      repo.kvSet(this.db, 'sent:' + remote.id, raw);
       repo.setSyncMeta(this.db, remote.id, { driveId: f.id, driveVersion: f.version, syncedRev: remote.rev });
       r.pulled++;
       return;
@@ -130,7 +139,7 @@ export class SyncEngine {
       const meta = repo.getSyncMeta(this.db, id);
       if (!n || !meta) continue;
       if (!n.title.trim() && !n.body.trim()) continue; // пустые не отправляем
-      const content = serializeNote(n);
+      let content = serializeNote(n);
       let f: RemoteFile;
       if (!meta.driveId) {
         f = await this.drive.create(folder, fileName(n.id), content);
@@ -144,13 +153,15 @@ export class SyncEngine {
           const after = this.store.get(id)!;
           const m2 = repo.getSyncMeta(this.db, id)!;
           if (after.rev === m2.syncedRev) continue; // победил Drive
-          f = await this.drive.update(meta.driveId, serializeNote(after));
+          content = serializeNote(after);
+          f = await this.drive.update(meta.driveId, content);
         } else {
           f = await this.drive.update(meta.driveId, content);
         }
       }
       // Пока шла отправка, заметку могли снова поправить — тогда она остаётся «грязной».
       repo.setSyncMeta(this.db, id, { driveId: f.id, driveVersion: f.version, syncedRev: n.rev });
+      repo.kvSet(this.db, 'sent:' + id, content);
       r.pushed++;
     }
   }

@@ -36,6 +36,16 @@ appId: com.vladbahlai.scriptorium
 - assertVisible: "milk"
 - assertVisible: ".*First line.*"
 - takeScreenshot: 04-home
+# Боковая панель открывается свайпом вправо и закрывается свайпом влево
+- swipe:
+    start: 10%, 60%
+    end: 80%, 60%
+- assertVisible: "Корзина"
+- takeScreenshot: 04b-drawer-swipe
+- swipe:
+    start: 70%, 60%
+    end: 5%, 60%
+- assertNotVisible: "Корзина"
 # Надёжность: «убили» приложение — заметка на месте
 - stopApp
 - launchApp

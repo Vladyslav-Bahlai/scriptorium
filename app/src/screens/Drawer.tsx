@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NotebookPen, Pin, Plus, Settings, Trash2, Search } from 'lucide-react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -30,9 +30,13 @@ export default function Drawer(p: Props) {
   const ins = useSafeAreaInsets();
   const go = (fn: () => void) => () => { p.onClose(); fn(); };
   const ic = '#D9C9A6';
+  const closeSwipe = React.useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => g.dx < -24 && Math.abs(g.dy) < -g.dx * 0.6,
+    onPanResponderRelease: (_e, g) => { if (g.dx < -60 || g.vx < -0.5) p.onClose(); },
+  })).current;
   return (
     <Modal visible={p.visible} transparent animationType="fade" onRequestClose={p.onClose} statusBarTranslucent>
-      <View style={{ flex: 1, flexDirection: 'row' }}>
+      <View style={{ flex: 1, flexDirection: 'row' }} {...closeSwipe.panHandlers}>
         <View style={[s.panel, { paddingTop: ins.top + 10, paddingBottom: ins.bottom + 10 }]}>
           <Swirl />
           <View style={s.title}>

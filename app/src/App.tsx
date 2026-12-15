@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Alert, AppState, BackHandler, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useState, useSyncExternalStore, useRef } from 'react';
+import { Alert, AppState, BackHandler, Modal, PanResponder, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
@@ -43,6 +43,11 @@ export default function App() {
   const [stack, setStack] = useState<Screen[]>([{ name: 'home' }]);
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
   const [drawer, setDrawer] = useState(false);
+  // Свайп вправо по главной открывает боковую панель (как в Easy Notes).
+  const openSwipe = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => g.dx > 24 && Math.abs(g.dy) < g.dx * 0.6,
+    onPanResponderRelease: (_e, g) => { if (g.dx > 60 || g.vx > 0.5) setDrawer(true); },
+  })).current;
   const [newCat, setNewCat] = useState(false);
   const [catMenu, setCatMenu] = useState<Category | null>(null);
   const screen = stack[stack.length - 1];
@@ -105,12 +110,14 @@ export default function App() {
   let body: React.ReactNode = null;
   if (screen.name === 'home') {
     body = (
+      <View style={{ flex: 1 }} {...openSwipe.panHandlers}>
       <Home notes={notes} categories={store.categories()} filter={filter} setFilter={setFilter}
         onOpen={(id) => push({ name: 'editor', id })} onNew={newNote} onMenu={() => setDrawer(true)}
         onSearch={() => push({ name: 'search' })}
         sync={syncState} onSyncPress={() => (syncState.status === 'off' ? push({ name: 'settings' }) : sync.syncNow())}
         onTogglePin={(id) => store.update(id, { pinned: !store.get(id)!.pinned }, { touch: false, immediate: true })}
         onTrash={trashWithUndo} />
+      </View>
     );
   } else if (screen.name === 'editor') {
     const n = store.get(screen.id);

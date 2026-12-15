@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Bell, CloudAlert, CloudCheck, CloudOff, Feather, ListChecks, Lock, Menu, Pin, RefreshCw, Search } from 'lucide-react-native';
@@ -35,6 +36,7 @@ function estimate(n: Note) {
 }
 
 export default function Home(p: Props) {
+  const ins = useSafeAreaInsets();
   const live = p.notes.filter((n) => !n.trashed);
   const visible = live.filter((n) =>
     p.filter.kind === 'all' ? true : p.filter.kind === 'pinned' ? n.pinned : n.category === p.filter.id,
@@ -104,10 +106,10 @@ export default function Home(p: Props) {
         {rest.length > 0 && <><SectionTitle>{p.filter.kind === 'pinned' ? 'Закреплённые' : 'Все заметки'}</SectionTitle>{grid(rest)}</>}
       </ScrollView>
 
-      <Pressable style={s.fab2} onPress={() => p.onNew(true)} accessibilityLabel="Новый чек-лист">
+      <Pressable style={[s.fab2, { bottom: 42 + ins.bottom }]} onPress={() => p.onNew(true)} accessibilityLabel="Новый чек-лист">
         <ListChecks size={24} color={C.brown2} strokeWidth={1.8} />
       </Pressable>
-      <WaxButton style={s.fab} onPress={() => p.onNew(false)} size={66} label="Новая заметка">
+      <WaxButton style={[s.fab, { bottom: 34 + ins.bottom }]} onPress={() => p.onNew(false)} size={66} label="Новая заметка">
         <Feather size={30} color="#FFE9D6" strokeWidth={1.7} />
       </WaxButton>
     </View>
