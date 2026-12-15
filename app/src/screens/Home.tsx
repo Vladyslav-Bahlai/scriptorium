@@ -1,6 +1,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BottomSheet, PickList } from '../ui/Sheet';
 import { Bell, CloudAlert, CloudCheck, CloudOff, Feather, ListChecks, Lock, Menu, Pin, RefreshCw, Search } from 'lucide-react-native';
 import type { SyncState } from '../sync/controller';
 import type { Note } from '../note-format';
@@ -45,12 +46,8 @@ export default function Home(p: Props) {
   const rest = p.filter.kind === 'pinned' ? visible : visible.filter((n) => !n.pinned);
   const catName = (id: string | null) => p.categories.find((c) => c.id === id)?.name;
 
-  const longPress = (n: Note) =>
-    Alert.alert(n.title || 'Заметка', undefined, [
-      { text: n.pinned ? 'Открепить' : 'Закрепить', onPress: () => p.onTogglePin(n.id) },
-      { text: 'В корзину', style: 'destructive', onPress: () => p.onTrash(n.id) },
-      { text: 'Отмена', style: 'cancel' },
-    ]);
+  const [menuFor, setMenuFor] = useState<Note | null>(null);
+  const longPress = (n: Note) => setMenuFor(n);
 
   const grid = (list: Note[]) => {
     const [a, b] = splitColumns(list, estimate);
@@ -112,6 +109,20 @@ export default function Home(p: Props) {
       <WaxButton style={[s.fab, { bottom: 34 + ins.bottom }]} onPress={() => p.onNew(false)} size={66} label="Новая заметка">
         <Feather size={30} color="#FFE9D6" strokeWidth={1.7} />
       </WaxButton>
+      <BottomSheet visible={!!menuFor} title={menuFor?.title || 'Заметка'} onClose={() => setMenuFor(null)}>
+        <PickList
+          items={[
+            { key: 'pin', label: menuFor?.pinned ? 'Открепить' : 'Закрепить' },
+            { key: 'trash', label: 'В корзину', danger: true },
+          ]}
+          onPick={(k) => {
+            const n = menuFor; setMenuFor(null);
+            if (!n) return;
+            if (k === 'pin') p.onTogglePin(n.id);
+            if (k === 'trash') p.onTrash(n.id);
+          }}
+        />
+      </BottomSheet>
     </View>
   );
 }
@@ -177,7 +188,7 @@ export function NoteCard({ n, cat, onPress, onLongPress }: { n: Note; cat?: stri
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.ivory },
-  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 10, paddingBottom: 14, gap: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 10, paddingBottom: 14, gap: 4, minHeight: 56 + 14 },
   brand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandText: { fontFamily: F.titleItalic, fontSize: 31, color: C.gold2 },
   hbtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },

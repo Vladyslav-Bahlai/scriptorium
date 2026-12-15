@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NotebookPen, Pin, Plus, Settings, Trash2, Search } from 'lucide-react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -34,10 +34,19 @@ export default function Drawer(p: Props) {
     onMoveShouldSetPanResponder: (_e, g) => g.dx < -24 && Math.abs(g.dy) < -g.dx * 0.6,
     onPanResponderRelease: (_e, g) => { if (g.dx < -60 || g.vx < -0.5) p.onClose(); },
   })).current;
+  // Плавное выезжание панели слева и затемнение фона; панель остаётся в дереве до конца анимации закрытия.
+  const [mounted, setMounted] = React.useState(p.visible);
+  const t = React.useRef(new Animated.Value(p.visible ? 1 : 0)).current;
+  React.useEffect(() => {
+    if (p.visible) setMounted(true);
+    Animated.timing(t, { toValue: p.visible ? 1 : 0, duration: p.visible ? 280 : 220, easing: p.visible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic), useNativeDriver: true })
+      .start(({ finished }) => { if (finished && !p.visible) setMounted(false); });
+  }, [p.visible]);
+  const slide = t.interpolate({ inputRange: [0, 1], outputRange: [-310, 0] });
   return (
-    <Modal visible={p.visible} transparent animationType="fade" onRequestClose={p.onClose} statusBarTranslucent>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={p.onClose} statusBarTranslucent>
       <View style={{ flex: 1, flexDirection: 'row' }} {...closeSwipe.panHandlers}>
-        <View style={[s.panel, { paddingTop: ins.top + 10, paddingBottom: ins.bottom + 10 }]}>
+        <Animated.View style={[s.panel, { paddingTop: ins.top + 6, paddingBottom: ins.bottom + 10, transform: [{ translateX: slide }] }]}>
           <Swirl />
           <View style={s.title}>
             <Seal />
@@ -67,8 +76,10 @@ export default function Drawer(p: Props) {
             <Item icon={<Trash2 size={20} color={ic} strokeWidth={1.7} />} label="Корзина" n={p.counts.trash || undefined} onPress={go(p.onTrash)} />
             <Item icon={<Settings size={20} color={ic} strokeWidth={1.7} />} label="Настройки" onPress={go(p.onSettings)} />
           </ScrollView>
-        </View>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(30,20,12,0.45)' }} onPress={p.onClose} />
+        </Animated.View>
+        <Animated.View style={{ flex: 1, opacity: t }}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(30,20,12,0.45)' }} onPress={p.onClose} />
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -108,8 +119,8 @@ function Swirl() {
 const s = StyleSheet.create({
   panel: { width: 310, backgroundColor: '#3F2A1D', borderRightWidth: 1, borderRightColor: C.gold, overflow: 'hidden' },
   swirl: { position: 'absolute', right: -40, bottom: 20, opacity: 0.14 },
-  title: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 },
-  titleText: { fontFamily: F.titleItalic, fontSize: 32, color: C.gold2 },
+  title: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, minHeight: 56 },
+  titleText: { fontFamily: F.titleItalic, fontSize: 31, color: C.gold2 },
   prof: { margin: 16, marginBottom: 8, padding: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(217,184,106,0.3)' },
   profText: { fontFamily: F.uiSemi, fontSize: 14, color: '#EFE6D6' },
   profHint: { fontFamily: F.ui, fontSize: 12, color: '#BFAE8F', marginTop: 2 },

@@ -29,27 +29,10 @@ const strip = (bs: EBlock[]): Block[] => bs.map(({ key: _k, ...b }) => b as Bloc
 export default function Editor({ note, categories, onChange, onClose, onTrash }: Props) {
   const ins = useSafeAreaInsets();
   const kb = useKeyboardHeight();
-  // Содержимое заканчивается над клавиатурой: так поле ввода с курсором само прокручивается в видимую часть.
-  const toolsBottom = kb > 0 ? kb + 8 : ins.bottom + 18; // absolute отсчитывается от низа экрана, а не от padding
   const [title, setTitle] = useState(note.title);
   const [blocks, setBlocks] = useState<EBlock[]>(() => withKeys(parseBlocks(note.body)));
   const [sheet, setSheet] = useState<null | 'style' | 'more' | 'category'>(null);
   const refs = useRef<({ focus: () => void } | null)[]>([]);
-  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void; scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
-  const viewH = useRef(0);
-  const scrollY = useRef(0);
-  const blockY = useRef<number[]>([]);
-  const blockH = useRef<number[]>([]);
-  const bodyY = useRef(170);
-  /** Держать строку с курсором над нижней панелью инструментов. */
-  const keepVisible = (i: number) => {
-    if (i >= blocks.length - 1) { scrollRef.current?.scrollToEnd({ animated: true }); return; }
-    const y = blockY.current[i], h = blockH.current[i];
-    if (y === undefined || !viewH.current) return;
-    const bottom = bodyY.current + y + h;
-    const visibleBottom = scrollY.current + viewH.current - 100 /* панель */;
-    if (bottom > visibleBottom) scrollRef.current?.scrollTo({ y: bottom - viewH.current + 100, animated: true });
-  };
   const focusIdx = useRef<number>(-1);
   const pendingFocus = useRef<number | null>(!note.title && note.body.replace(/- \[ \] ?/g, '').trim() === '' ? 0 : null);
 
@@ -141,7 +124,10 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
           <TopBtn onPress={() => restore(past, future)} disabled={!past.current.length} label="Отменить"><Undo2 size={21} color="#4A3222" strokeWidth={1.7} /></TopBtn>
           <TopBtn onPress={() => restore(future, past)} disabled={!future.current.length} label="Вернуть"><Redo2 size={21} color="#4A3222" strokeWidth={1.7} /></TopBtn>
           <TopBtn onPress={() => onChange({ pinned: !note.pinned }, { touch: false, immediate: true })} on={note.pinned} label="Закрепить">
-            <Pin size={20} color={note.pinned ? C.wine : '#4A3222'} strokeWidth={1.9} fill={note.pinned ? 'rgba(123,45,59,0.15)' : 'none'} />
+            <Pin size={20} color={note.pinned ? '#E9CF91' : '#4A3222'} strokeWidth={1.9} fill={note.pinned ? '#D9B86A' : 'none'} />
+          </TopBtn>
+          <TopBtn onPress={() => setSheet('category')} on={!!cat} label="Категория">
+            <Folder size={20} color={cat ? '#E9CF91' : '#4A3222'} strokeWidth={1.9} />
           </TopBtn>
           <Pressable onPress={close} style={s.done}>
             <Check size={19} color={C.goldText} strokeWidth={2.2} />
@@ -149,10 +135,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
           </Pressable>
         </View>
 
-        <ScrollView ref={scrollRef as never} contentContainerStyle={{ paddingBottom: 170 + kb }} keyboardShouldPersistTaps="handled"
-          onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
-          onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32}
-          onContentSizeChange={() => { if (focusIdx.current !== null && focusIdx.current >= blocks.length - 1) scrollRef.current?.scrollToEnd({ animated: true }); }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
           <TextInput
             value={title}
             onChangeText={(t) => commit(t, blocks)}
@@ -173,14 +156,14 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
             <View style={s.chip}><Text style={[s.chipText, { fontFamily: F.ui }]}>{fullDate(note.updated)}</Text></View>
           </View>
 
-          <View style={s.body} onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)}>
+          <View style={s.body}>
             {blocks.map((b, i) =>
               b.kind === 'text' ? (
-                <View key={b.key} onLayout={(e) => { blockY.current[i] = e.nativeEvent.layout.y; blockH.current[i] = e.nativeEvent.layout.height; if (focusIdx.current === i) keepVisible(i); }}>
+                <View key={b.key}>
                 <TextInput
                   ref={(r) => { refs.current[i] = r; }}
                   value={b.text}
-                  onFocus={() => { focusIdx.current = i; setTimeout(() => keepVisible(i), 250); }}
+                  onFocus={() => { focusIdx.current = i; }}
                   onChangeText={(t) => setBlock(i, { ...b, text: t })}
                   placeholder={i === 0 && blocks.length === 1 ? 'Начните писать…' : undefined}
                   placeholderTextColor="rgba(44,36,51,0.35)"
@@ -191,12 +174,12 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
                 />
                 </View>
               ) : (
-                <View key={b.key} style={s.checkRow} onLayout={(e) => { blockY.current[i] = e.nativeEvent.layout.y; blockH.current[i] = e.nativeEvent.layout.height; if (focusIdx.current === i) keepVisible(i); }}>
+                <View key={b.key} style={s.checkRow}>
                   <CheckBox checked={b.checked} size={21} onPress={() => setBlock(i, { ...b, checked: !b.checked })} />
                   <TextInput
                     ref={(r) => { refs.current[i] = r; }}
                     value={b.text}
-                    onFocus={() => { focusIdx.current = i; setTimeout(() => keepVisible(i), 250); }}
+                    onFocus={() => { focusIdx.current = i; }}
                     onChangeText={(t) => setBlock(i, { ...b, text: t })}
                     placeholder="Пункт"
                     placeholderTextColor="rgba(44,36,51,0.3)"
@@ -213,7 +196,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
           </View>
         </ScrollView>
 
-        <View style={[s.toolsOuter, { bottom: toolsBottom }]}>
+        <View style={[s.toolsOuter, { marginBottom: kb > 0 ? 8 : ins.bottom + 14 }]}>
           <View style={s.tools}>
             <Tool onPress={addCheck} label="Добавить пункт чек-листа"><ListChecks size={23} color="#4A3222" strokeWidth={1.8} /></Tool>
             <Tool onPress={() => setSheet('style')} label="Оформление"><Palette size={22} color="#4A3222" strokeWidth={1.7} /></Tool>
@@ -252,7 +235,7 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
 
 function TopBtn({ children, onPress, disabled, on, label }: { children: React.ReactNode; onPress: () => void; disabled?: boolean; on?: boolean; label: string }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} accessibilityRole="button" style={[s.eb, disabled && { opacity: 0.4 }, on && { borderColor: C.wine2 }]}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} accessibilityRole="button" style={[s.eb, disabled && { opacity: 0.4 }, on && { borderColor: C.gold, backgroundColor: C.brown }]}>
       {children}
     </Pressable>
   );
@@ -308,7 +291,7 @@ const s = StyleSheet.create({
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   checkText: { flex: 1, color: C.ink, padding: 0 },
   checkDone: { color: '#A89470' },
-  toolsOuter: { position: 'absolute', left: 60, right: 60, padding: 3, borderRadius: 13, borderWidth: 1, borderColor: C.goldLight },
+  toolsOuter: { alignSelf: 'center', width: '80%', paddingHorizontal: 3, padding: 3, borderRadius: 13, borderWidth: 1, borderColor: C.goldLight },
   tools: { height: 58, borderRadius: 10, backgroundColor: C.paper, borderWidth: 1, borderColor: C.gold2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', elevation: 6, shadowColor: '#46301A', shadowOpacity: 0.2, shadowRadius: 10 },
   tool: { width: 46, height: 44, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, paddingHorizontal: 18 },
