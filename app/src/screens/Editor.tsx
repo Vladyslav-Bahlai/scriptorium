@@ -149,9 +149,10 @@ export default function Editor({ note, categories, onChange, onClose, onTrash }:
           </Pressable>
         </View>
 
-        <ScrollView ref={scrollRef as never} contentContainerStyle={{ paddingBottom: 130 }} keyboardShouldPersistTaps="handled"
+        <ScrollView ref={scrollRef as never} contentContainerStyle={{ paddingBottom: 170 }} keyboardShouldPersistTaps="handled"
           onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
-          onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32}>
+          onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32}
+          onContentSizeChange={() => { if (focusIdx.current !== null && focusIdx.current >= blocks.length - 1) scrollRef.current?.scrollToEnd({ animated: true }); }}>
           <TextInput
             value={title}
             onChangeText={(t) => commit(t, blocks)}
