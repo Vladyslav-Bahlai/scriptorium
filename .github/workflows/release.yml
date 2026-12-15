@@ -1,11 +1,15 @@
 # Выпуск: Android и iOS собираются параллельно и независимо.
 # APK попадает в релиз сразу после своей сборки, не дожидаясь iOS.
-# Запуск только вручную (Actions → release → Run workflow) или тегом v*.
+# Запускается автоматически при каждом изменении приложения в main (и вручную).
 name: release
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['app/**', 'docs/CHANGELOG.md', '.github/workflows/release.yml']
+concurrency:
+  group: release
+  cancel-in-progress: true
 permissions:
   contents: write
   actions: write
