@@ -20,6 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: mcp-server/package-lock.json }
       - run: npm ci
+      - name: Зависимости приложения (тест сверяет общий формат заметки с его исходниками)
+        run: npm ci
+        working-directory: app
       - run: npm run typecheck
       - run: npm test
   deploy:
