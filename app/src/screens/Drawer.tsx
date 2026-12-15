@@ -119,7 +119,7 @@ function Swirl() {
 const s = StyleSheet.create({
   panel: { width: 310, backgroundColor: '#3F2A1D', borderRightWidth: 1, borderRightColor: C.gold, overflow: 'hidden' },
   swirl: { position: 'absolute', right: -40, bottom: 20, opacity: 0.14 },
-  title: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, minHeight: 56 },
+  title: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, minHeight: 44 },
   titleText: { fontFamily: F.titleItalic, fontSize: 31, color: C.gold2 },
   prof: { margin: 16, marginBottom: 8, padding: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(217,184,106,0.3)' },
   profText: { fontFamily: F.uiSemi, fontSize: 14, color: '#EFE6D6' },

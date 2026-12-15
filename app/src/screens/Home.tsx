@@ -188,7 +188,7 @@ export function NoteCard({ n, cat, onPress, onLongPress }: { n: Note; cat?: stri
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.ivory },
-  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 10, paddingBottom: 14, gap: 4, minHeight: 56 + 14 },
+  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 10, paddingBottom: 14, gap: 4, minHeight: 44 + 14 },
   brand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandText: { fontFamily: F.titleItalic, fontSize: 31, color: C.gold2 },
   hbtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
