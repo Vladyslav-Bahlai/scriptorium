@@ -10,6 +10,8 @@ export async function googleAccessToken(env: { GOOGLE_CLIENT_ID: string; GOOGLE_
     body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: refresh, grant_type: 'refresh_token' }),
   });
   const j = (await r.json()) as { access_token?: string; error?: string };
+  // invalid_grant = Google отозвал или просрочил вход; повтор не поможет, нужен новый вход.
+  if (j.error === 'invalid_grant') throw new Error('Вход в Google закончился. Заметки целы, ничего не записано. Нужно отключить и заново подключить коннектор Scriptorium в настройках Claude и войти в Google.');
   if (!j.access_token) throw new Error('Google: ' + (j.error ?? r.status));
   return j.access_token;
 }

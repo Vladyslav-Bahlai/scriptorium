@@ -127,6 +127,18 @@ ${d.redirectIsLoopback ? '<p style="color:#7B2D3B"><b>Доступ уйдёт п
 const b64url = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const s256 = async (v: string) => b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
 
+const PRIVACY = `
+<h2 style="margin:0 0 10px;font-size:26px">❦ Политика конфиденциальности</h2>
+<p>Scriptorium — личное некоммерческое приложение для заметок. Пользоваться сервером могут только аккаунты, которые добавил его владелец.</p>
+<p><b>Что доступно.</b> Адрес почты Google и только те файлы Google Drive, которые создал сам Scriptorium (доступ <code>drive.file</code>). Остальные файлы Drive ему недоступны.</p>
+<p><b>Где хранятся заметки.</b> В Google Drive пользователя и в приложении на его телефоне. Сервер читает и записывает их по запросу и у себя не хранит.</p>
+<p><b>Что хранит сервер.</b> Адрес почты и ключ доступа Google в зашифрованном виде (Cloudflare), чтобы не просить вход каждый раз.</p>
+<p><b>Кому передаются данные.</b> Текст заметок получает Claude (Anthropic), когда пользователь сам подключил к нему Scriptorium. Рекламы, аналитики и продажи данных нет.</p>
+<p><b>Как отозвать доступ.</b> Отключить коннектор в Claude и удалить Scriptorium на странице <a href="https://myaccount.google.com/connections">подключений аккаунта Google</a>. Заметки останутся в Google Drive.</p>
+<p><b>Связь.</b> Адрес разработчика указан в окне входа Google.</p>
+<p style="color:#6C6170;font-size:14px"><b>In English:</b> Scriptorium is a private, non-commercial notes app. It accesses your Google email address and only the Drive files it created itself. Notes stay in your own Google Drive; the server does not keep them. It stores your email and an encrypted Google token. Note text is passed to Claude (Anthropic) only if you connect it. No ads, analytics or sale of data. You can revoke access in your Google account at any time.</p>
+<p style="color:#6C6170;font-size:14px">27 декабря 2026</p>`;
+
 const authHandler = {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -177,7 +189,8 @@ const authHandler = {
       headers.set('Location', redirectTo);
       return new Response(null, { status: 302, headers });
     }
-    if (url.pathname === '/') return new Response(page('Scriptorium MCP', '<p>Сервер заметок Scriptorium для Claude. Адрес коннектора: <code>' + esc(url.origin) + '/mcp</code></p>'), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (url.pathname === '/') return new Response(page('Scriptorium MCP', '<p>Сервер заметок Scriptorium для Claude. Адрес коннектора: <code>' + esc(url.origin) + '/mcp</code></p><p><a href="/privacy">Политика конфиденциальности</a></p>'), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (url.pathname === '/privacy') return new Response(page('Scriptorium — политика конфиденциальности', PRIVACY), { headers: { 'content-type': 'text/html; charset=utf-8' } });
     return new Response('Not found', { status: 404 });
   },
 };
